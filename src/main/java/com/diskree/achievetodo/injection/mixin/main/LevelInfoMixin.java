@@ -146,7 +146,16 @@ public abstract class LevelInfoMixin implements LevelInfoExtension {
         @Local(argsOnly = true) Dynamic<?> dynamic
     ) {
         if (levelInfo instanceof LevelInfoExtension levelInfoExtension) {
-            levelInfoExtension.achievetodo$setConfigName(dynamic.get(Constants.NbtKey.LEVEL_CONFIG_NAME).asString(""));
+            String configName = dynamic.get(Constants.NbtKey.LEVEL_CONFIG_NAME).asString("");
+            if (configName.isEmpty()) {
+                // Worlds from older AchieveToDo versions (e.g. ATD Legacy for 1.20.4) never stored a configuration
+                configName = ProgressionModeType.getDefaultMode().getName();
+                AchieveToDoMod.logger.warn(
+                    "World has no abilities configuration name, falling back to '{}' and saving it to level.dat",
+                    configName
+                );
+            }
+            levelInfoExtension.achievetodo$setConfigName(configName);
         }
         return levelInfo;
     }
