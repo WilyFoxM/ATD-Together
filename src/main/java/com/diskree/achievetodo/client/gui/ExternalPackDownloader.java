@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -90,7 +90,7 @@ public class ExternalPackDownloader extends ConfirmScreen {
     @Override
     public void onClose() {
         if (minecraft != null) {
-            minecraft.setScreen(parent);
+            minecraft.gui.setScreen(parent);
             exitCallback.accept(isFileDownloaded);
         }
     }
@@ -213,7 +213,7 @@ public class ExternalPackDownloader extends ConfirmScreen {
             }
             isWrapper = sha1.equals(externalPack.getWrapperSha1());
             if (!isWrapper && !sha1.equalsIgnoreCase(externalPack.getSha1())) {
-                minecraft.setScreen(new ErrorScreen(this, "error.wrong_datapack_file"));
+                minecraft.gui.setScreen(new ErrorScreen(this, "error.wrong_datapack_file"));
                 return;
             }
         } catch (Exception e) {

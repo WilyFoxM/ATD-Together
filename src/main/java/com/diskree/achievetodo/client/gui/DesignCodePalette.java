@@ -7,7 +7,7 @@ public class DesignCodePalette {
 
     public static final ChatFormatting TEXT_COLOR = ChatFormatting.YELLOW;
 
-    public static final String TEXT_COLOR_NAME = TEXT_COLOR.getName();
+    public static final String TEXT_COLOR_NAME = TEXT_COLOR.name().toLowerCase(java.util.Locale.ROOT);
 
     public static final int IN_WORLD_RGB = DyeColor.YELLOW.getTextureDiffuseColor();
 }

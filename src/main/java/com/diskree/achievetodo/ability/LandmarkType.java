@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.data.worldgen.features.CaveFeatures;
+import net.minecraft.data.worldgen.features.MiscOverworldFeatures;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
@@ -19,7 +21,7 @@ public enum LandmarkType {
         BuiltinStructures.DESERT_PYRAMID
     ),
     DESERT_WELL(
-        Feature.DESERT_WELL
+        MiscOverworldFeatures.DESERT_WELL
     ),
     JUNGLE_PYRAMID(
         BuiltinStructures.JUNGLE_TEMPLE
@@ -66,7 +68,7 @@ public enum LandmarkType {
         BuiltinStructures.OCEAN_MONUMENT
     ),
     MONSTER_ROOM(
-        Feature.MONSTER_ROOM
+        CaveFeatures.MONSTER_ROOM
     ),
     MINESHAFT(
         BuiltinStructures.MINESHAFT,
@@ -94,10 +96,10 @@ public enum LandmarkType {
         BuiltinStructures.END_CITY
     );
 
-    public static final HashMap<Feature<?>, LandmarkType> FEATURES = new HashMap<>();
+    public static final HashMap<ResourceKey<Feature>, LandmarkType> FEATURES = new HashMap<>();
 
     private final Set<ResourceKey<Structure>> structureRegistryKeys;
-    private final Feature<?> feature;
+    private final ResourceKey<Feature> feature;
 
     static {
         for (LandmarkType landmarkType : values()) {
@@ -112,11 +114,11 @@ public enum LandmarkType {
         this(null, Arrays.stream(structures).collect(Collectors.toUnmodifiableSet()));
     }
 
-    LandmarkType(Feature<?> feature) {
+    LandmarkType(ResourceKey<Feature> feature) {
         this(feature, null);
     }
 
-    LandmarkType(Feature<?> feature, Set<ResourceKey<Structure>> structureRegistryKeys) {
+    LandmarkType(ResourceKey<Feature> feature, Set<ResourceKey<Structure>> structureRegistryKeys) {
         this.structureRegistryKeys = structureRegistryKeys;
         this.feature = feature;
     }
@@ -133,7 +135,7 @@ public enum LandmarkType {
         return structureRegistryKeys;
     }
 
-    public Feature<?> getFeature() {
+    public ResourceKey<Feature> getFeature() {
         return feature;
     }
 

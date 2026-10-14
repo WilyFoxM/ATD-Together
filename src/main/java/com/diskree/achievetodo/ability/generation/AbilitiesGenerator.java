@@ -9,7 +9,7 @@ public class AbilitiesGenerator implements DataGeneratorEntrypoint {
     @Override
     public void onInitializeDataGenerator(@NotNull FabricDataGenerator fabricDataGenerator) {
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
-        pack.addProvider(AbilityAdvancementsGenerator::new);
-        pack.addProvider(AbilityUnlockMessagesGenerator::new);
+        pack.addProvider((FabricDataGenerator.Pack.RegistryDependentFactory<AbilityAdvancementsGenerator>) AbilityAdvancementsGenerator::new);
+        pack.addProvider((FabricDataGenerator.Pack.Factory<AbilityUnlockMessagesGenerator>) AbilityUnlockMessagesGenerator::new);
     }
 }

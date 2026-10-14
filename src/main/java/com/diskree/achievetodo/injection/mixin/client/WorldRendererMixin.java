@@ -11,15 +11,14 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.render.*;
 import net.minecraft.client.renderer.FogParameters;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,8 +43,8 @@ public abstract class WorldRendererMixin {
     private static final float ENTER_LOCKED_LANDMARK_BORDER_FADE_ALPHA_SPEED = 0.003f;
 
     @Unique
-    private static final ResourceLocation LOCKED_LANDMARK_BORDER_TEXTURE =
-        ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
+    private static final Identifier LOCKED_LANDMARK_BORDER_TEXTURE =
+        Identifier.withDefaultNamespace("textures/misc/forcefield.png");
 
     @Unique
     private LockedLandmarkBox lastLockedLandmarkBox = null;

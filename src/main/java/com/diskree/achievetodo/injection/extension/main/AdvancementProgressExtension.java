@@ -1,7 +1,7 @@
 package com.diskree.achievetodo.injection.extension.main;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public interface AdvancementProgressExtension {
-    void achievetodo$setAdvancementId(ResourceLocation advancementId);
+    void achievetodo$setAdvancementId(Identifier advancementId);
 }

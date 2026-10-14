@@ -5,7 +5,6 @@ import com.diskree.achievetodo.server.AdvancementsMode;
 import com.diskree.achievetodo.tracking.TrackedScoreType;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.scoreboard.*;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;

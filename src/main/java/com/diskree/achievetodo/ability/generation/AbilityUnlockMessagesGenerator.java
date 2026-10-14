@@ -6,8 +6,8 @@ import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.gui.DesignCodePalette;
 import com.google.common.hash.Hashing;
 import com.google.common.hash.HashingOutputStream;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
-import net.minecraft.Util;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
+import net.minecraft.util.Util;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
@@ -24,9 +24,9 @@ import java.util.concurrent.CompletableFuture;
 
 public class AbilityUnlockMessagesGenerator implements DataProvider {
 
-    protected final FabricDataOutput dataOutput;
+    protected final FabricPackOutput dataOutput;
 
-    protected AbilityUnlockMessagesGenerator(FabricDataOutput dataOutput) {
+    protected AbilityUnlockMessagesGenerator(FabricPackOutput dataOutput) {
         this.dataOutput = dataOutput;
     }
 
@@ -79,13 +79,13 @@ public class AbilityUnlockMessagesGenerator implements DataProvider {
                     {
                         "color":"{COLOR}",
                         "translate":"{MOD_ID}.ability.{NAME}.name",
-                        "clickEvent":{
+                        "click_event":{
                             "action":"run_command",
-                            "value":"/advancementssearch highlight {ADVANCEMENT_ID} obtained_status"
+                            "command":"/advancementssearch highlight {ADVANCEMENT_ID} obtained_status"
                         },
-                        "hoverEvent":{
+                        "hover_event":{
                             "action":"show_text",
-                            "contents":{
+                            "value":{
                                 "color":"{COLOR}",
                                 "translate":"{MOD_ID}.ability.{NAME}.name",
                                 "extra":[

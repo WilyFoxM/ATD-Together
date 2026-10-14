@@ -32,7 +32,7 @@ public class ArmorSlotMixin {
     )
     private void lockEquip(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         if (owner instanceof Player player &&
-            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack.getItem()))
+            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack))
         ) {
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.closeContainer();
@@ -57,7 +57,7 @@ public class ArmorSlotMixin {
         if (!original.call(armorSlot, player)) {
             return false;
         }
-        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack.getItem()))) {
+        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack))) {
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.closeContainer();
             }

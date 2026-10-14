@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.net.URI;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -47,10 +48,9 @@ public class CommandManagerMixin {
                 player.sendSystemMessage(
                     AchieveToDoClient.translate("suggest_install_advancements_search_mod")
                         .append(Component.literal(advancementsSearchModName).withStyle(style -> style
-                            .withClickEvent(new ClickEvent(
-                                ClickEvent.Action.OPEN_URL,
-                                Utils.buildModrinthModUrl(advancementsSearchModName))
-                            )
+                            .withClickEvent(new ClickEvent.OpenUrl(
+                                URI.create(Utils.buildModrinthModUrl(advancementsSearchModName))
+                            ))
                             .withUnderlined(true)
                             .withColor(ChatFormatting.GOLD)
                         ))

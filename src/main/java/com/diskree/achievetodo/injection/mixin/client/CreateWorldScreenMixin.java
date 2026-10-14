@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.Screen;
@@ -59,7 +59,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         super.renderBackground(context, mouseX, mouseY, delta);
         if (worldCreationTab != null &&
             tabNavigationBar != null &&
@@ -219,7 +219,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
             if (Files.exists(globalPacksDirectory.resolve(requiredPack.getFileName()))) {
                 continue;
             }
-            client.setScreen(new ExternalPackDownloader(createWorldScreen, requiredPack, isFileDownloaded -> {
+            client.gui.setScreen(new ExternalPackDownloader(createWorldScreen, requiredPack, isFileDownloaded -> {
                 if (isFileDownloaded) {
                     onCreate();
                 }
@@ -290,7 +290,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
                 }
 
                 isWaitingDatapack = true;
-                tryApplyNewDataPacks(tempDataPackRepository, false, (dataConfiguration) -> client.setScreen(createWorldScreen));
+                tryApplyNewDataPacks(tempDataPackRepository, false, (dataConfiguration) -> client.gui.setScreen(createWorldScreen));
 
                 ci.cancel();
             }

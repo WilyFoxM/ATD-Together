@@ -107,7 +107,7 @@ public class MovementTutorialStepHandlerMixin implements MovementTutorialStepHan
                 OPEN_ADVANCEMENTS_DESCRIPTION,
                 false
             );
-            client.getToastManager().addToast(openAdvancementsToast);
+            client.gui.toastManager().addToast(openAdvancementsToast);
         }
         return client;
     }

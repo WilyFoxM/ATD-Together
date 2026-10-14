@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version "${loomVersion}-SNAPSHOT"
+    id 'net.fabricmc.fabric-loom' version "${loomVersion}-SNAPSHOT"
 }
 
 def modId = project.modName.toLowerCase()
@@ -18,11 +18,9 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minMinecraftVersion}"
-    mappings "net.fabricmc:yarn:${minMinecraftVersion}+build.${mappingsBuild}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${minLoaderVersion}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${apiVersion}+${minMinecraftVersion}"
-    implementation "com.moandjiezana.toml:toml4j:${tomlVersion}"
-    modImplementation(include("com.moandjiezana.toml:toml4j:${tomlVersion}"))
+    implementation "net.fabricmc:fabric-loader:${minLoaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${apiVersion}+${minMinecraftVersion}"
+    implementation(include("com.moandjiezana.toml:toml4j:${tomlVersion}"))
 }
 
 processResources {
@@ -51,6 +49,7 @@ sourceSets {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = 'UTF-8'
+    it.options.compilerArgs += ['-Xmaxerrs', '5000']
     it.options.release.set(minJavaVersion.toInteger())
 }
 

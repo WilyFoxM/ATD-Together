@@ -277,7 +277,7 @@ public class AchieveToDoClient implements ClientModInitializer {
                 int leftCount = requiredCount - obtainedAdvancementsCount;
                 lockedMessageText = abilityType.buildUnlockProgressMessage(leftCount);
             }
-            player.displayClientMessage(lockedMessageText, true);
+            player.sendOverlayMessage(lockedMessageText);
             ClientPlayNetworking.send(new DemystifyAbilityPayload(abilityType));
         }
         return true;

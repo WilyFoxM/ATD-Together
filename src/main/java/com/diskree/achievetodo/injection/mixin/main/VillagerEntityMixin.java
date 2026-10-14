@@ -5,8 +5,8 @@ import com.diskree.achievetodo.ability.AbilityType;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.MerchantOffers;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +37,7 @@ public abstract class VillagerEntityMixin {
         }
         Villager villagerEntity = (Villager) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, villagerEntity) ||
-            AchieveToDoMod.isAbilityLocked(player, AbilityType.findTradeAbility(getVillagerData().getProfession()))
+            AchieveToDoMod.isAbilityLocked(player, AbilityType.findTradeAbility(getVillagerData().profession()))
         ) {
             return true;
         }

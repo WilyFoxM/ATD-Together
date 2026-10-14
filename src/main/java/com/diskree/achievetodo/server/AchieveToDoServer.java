@@ -21,12 +21,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.scoreboard.*;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.server.level.ServerLevel;
@@ -237,7 +236,7 @@ public class AchieveToDoServer implements ServerModInitializer {
                 int leftCount = requiredCount - obtainedCount;
                 lockedMessageText = abilityType.buildUnlockProgressMessage(leftCount);
             }
-            player.displayClientMessage(lockedMessageText, true);
+            player.sendOverlayMessage(lockedMessageText);
             demystifyAbility(player, abilityType);
         }
         return true;
@@ -398,7 +397,7 @@ public class AchieveToDoServer implements ServerModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (server.getWorldData().getLevelSettings() instanceof LevelInfoExtension levelInfoExtension) {
                 abilitiesConfiguration = levelInfoExtension.achievetodo$getAbilitiesConfiguration(
-                    server.getWorldData().worldGenOptions().seed()
+                    server.getWorldGenSettings().options().seed()
                 );
                 AchieveToDoMod.logger.info("Abilities configuration loaded");
             }
@@ -415,7 +414,7 @@ public class AchieveToDoServer implements ServerModInitializer {
             currentScoreboardDisplaySlot = null;
         });
 
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> onChunkLoadedStatusChanged(world, chunk, true));
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> onChunkLoadedStatusChanged(world, chunk, true));
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> onChunkLoadedStatusChanged(world, chunk, false));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -427,7 +426,7 @@ public class AchieveToDoServer implements ServerModInitializer {
             ServerPlayNetworking.send(player, new SyncAbilitiesConfigurationPayload(abilitiesConfiguration));
             updateObtainedCount(server.getScoreboard(), player);
             ScoreHolder scoreHolder = ScoreHolder.forNameOnly(player.getScoreboardName());
-            Scoreboard scoreboard = player.getScoreboard();
+            Scoreboard scoreboard = player.level().getScoreboard();
             for (var entry : TrackedScoreType.SCORES.entrySet()) {
                 ReadOnlyScoreInfo scoreboardScore = scoreboard.getPlayerScoreInfo(
                     scoreHolder, scoreboard.getObjective(entry.getKey())
@@ -465,10 +464,10 @@ public class AchieveToDoServer implements ServerModInitializer {
     private static void registerInternalDataPacks() {
         FabricLoader.getInstance().getModContainer(BuildConfig.MOD_ID).ifPresent(modContainer -> {
             for (InternalPack internalPack : InternalPack.values()) {
-                ResourceManagerHelper.registerBuiltinResourcePack(
-                    Identifier.of(internalPack.getDatapackName()),
+                ResourceLoader.registerBuiltinPack(
+                    Identifier.parse(internalPack.getDatapackName()),
                     modContainer,
-                    ResourcePackActivationType.NORMAL
+                    PackActivationType.NORMAL
                 );
             }
         });
@@ -476,7 +475,7 @@ public class AchieveToDoServer implements ServerModInitializer {
 
     private void registerPayloads() {
         ServerPlayNetworking.registerGlobalReceiver(DemystifyAbilityPayload.ID, (payload, context) ->
-            context.player().server.execute(() -> demystifyAbility(context.player(), payload.abilityType()))
+            context.player().level().getServer().execute(() -> demystifyAbility(context.player(), payload.abilityType()))
         );
     }
 
@@ -549,7 +548,7 @@ public class AchieveToDoServer implements ServerModInitializer {
     }
 
     private void demystifyAbility(@NotNull ServerPlayer player, @NotNull AbilityType ability) {
-        AdvancementHolder advancement = player.server.getAdvancements()
+        AdvancementHolder advancement = player.level().getServer().getAdvancements()
             .get(AbilityAdvancementsGenerator.buildAdvancementId(ability));
         player.getAdvancements().award(
             advancement,
@@ -558,7 +557,7 @@ public class AchieveToDoServer implements ServerModInitializer {
     }
 
     private void setAbilityLocked(@NotNull ServerPlayer player, @NotNull AbilityType ability, boolean isLocked) {
-        AdvancementHolder advancement = player.server.getAdvancements()
+        AdvancementHolder advancement = player.level().getServer().getAdvancements()
             .get(AbilityAdvancementsGenerator.buildAdvancementId(ability));
         PlayerAdvancements advancementTracker = player.getAdvancements();
         if (isLocked) {

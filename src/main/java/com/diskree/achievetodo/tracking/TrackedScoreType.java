@@ -5,7 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
@@ -270,7 +270,7 @@ public enum TrackedScoreType {
         return score;
     }
 
-    public static @Nullable TrackedScoreType findByAdvancement(@NotNull ResourceLocation advancementId) {
+    public static @Nullable TrackedScoreType findByAdvancement(@NotNull Identifier advancementId) {
         for (TrackedScoreType type : TrackedScoreType.values()) {
             if (advancementId.toString().equals(type.advancementId)) {
                 return type;

@@ -33,12 +33,12 @@ public abstract class WorldListWidgetMixin {
 
     @Unique
     private void showUnknownError() {
-        minecraft.setScreen(new ErrorScreen(screen, "error.unknown"));
+        minecraft.gui.setScreen(new ErrorScreen(screen, "error.unknown"));
     }
 
     @Unique
     private void showIntegrityCheckFailed() {
-        minecraft.setScreen(new ErrorScreen(screen, "error.integrity_check_failed"));
+        minecraft.gui.setScreen(new ErrorScreen(screen, "error.integrity_check_failed"));
     }
 
     @Shadow
@@ -137,7 +137,7 @@ public abstract class WorldListWidgetMixin {
                 ci.cancel();
                 continue;
             }
-            minecraft.setScreen(new ExternalPackDownloader(screen, externalPack, isFileDownloaded -> {
+            minecraft.gui.setScreen(new ExternalPackDownloader(screen, externalPack, isFileDownloaded -> {
                 if (isFileDownloaded) {
                     try {
                         Files.copy(globalPack, worldPack, StandardCopyOption.REPLACE_EXISTING);

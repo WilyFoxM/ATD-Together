@@ -6,7 +6,7 @@ import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.injection.extension.client.WorldCreatorExtension;
 import com.diskree.achievetodo.server.Constants;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -16,9 +16,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SwitchGrid;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,8 +31,8 @@ import java.util.stream.Stream;
 
 public class WorldCreationTab extends GridLayoutTab {
 
-    private static final ResourceLocation CONTAINER_BACKGROUND_TEXTURE =
-        ResourceLocation.withDefaultNamespace("textures/gui/menu_list_background.png");
+    private static final Identifier CONTAINER_BACKGROUND_TEXTURE =
+        Identifier.withDefaultNamespace("textures/gui/menu_list_background.png");
 
     private CycleButton<ProgressionConfig> configSelector;
 
@@ -173,7 +173,7 @@ public class WorldCreationTab extends GridLayoutTab {
         layout.arrangeElements();
     }
 
-    public void render(GuiGraphics context) {
+    public void render(GuiGraphicsExtractor context) {
         renderContainerBackground(context, rewardsContainer);
         renderContainerBackground(context, customGenerationContainer);
     }
@@ -182,7 +182,7 @@ public class WorldCreationTab extends GridLayoutTab {
         configSelector.setTooltip(Tooltip.create(configSelector.getValue().getTooltipText()));
     }
 
-    private void renderContainerBackground(GuiGraphics context, GridLayout container) {
+    private void renderContainerBackground(GuiGraphicsExtractor context, GridLayout container) {
         if (container == null) {
             return;
         }

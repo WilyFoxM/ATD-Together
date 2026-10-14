@@ -2,14 +2,11 @@ package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
-import com.diskree.achievetodo.injection.extension.main.MiningToolItemExtension;
-import com.diskree.achievetodo.injection.extension.main.SwordItemExtension;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.datafixers.util.Either;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.item.*;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -65,24 +62,11 @@ public class PlayerEntityMixin {
         if (AchieveToDoMod.isAbilityLocked(player, AbilityType.BREAK_BLOCKS)) {
             return true;
         }
-        Item item = player.getMainHandItem().getItem();
-        if (item instanceof SwordItemExtension swordItemExtension &&
-            AchieveToDoMod.isAbilityLocked(
-                player,
-                AbilityType.findToolMaterialUsageAbility(swordItemExtension.achievetodo$getMaterial())
-            )
-        ) {
+        ItemStack stack = player.getMainHandItem();
+        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findToolUsageAbility(stack))) {
             return true;
         }
-        if (item instanceof MiningToolItemExtension miningToolItemExtension &&
-            AchieveToDoMod.isAbilityLocked(
-                player,
-                AbilityType.findToolMaterialUsageAbility(miningToolItemExtension.achievetodo$getMaterial())
-            )
-        ) {
-            return true;
-        }
-        if (item instanceof ShearsItem && AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_SHEARS)) {
+        if (stack.getItem() instanceof ShearsItem && AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_SHEARS)) {
             return true;
         }
         return false;
@@ -112,19 +96,7 @@ public class PlayerEntityMixin {
             info.cancel();
             return;
         }
-        if (item instanceof SwordItemExtension swordItemExtension &&
-            AchieveToDoMod.isAbilityLocked(
-                player, AbilityType.findToolMaterialUsageAbility(swordItemExtension.achievetodo$getMaterial())
-            )
-        ) {
-            info.cancel();
-            return;
-        }
-        if (item instanceof MiningToolItemExtension miningToolItemExtension &&
-            AchieveToDoMod.isAbilityLocked(
-                player, AbilityType.findToolMaterialUsageAbility(miningToolItemExtension.achievetodo$getMaterial())
-            )
-        ) {
+        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findToolUsageAbility(player.getMainHandItem()))) {
             info.cancel();
         }
     }

@@ -10,7 +10,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.server.Main;
 import net.minecraft.server.dedicated.DedicatedServerProperties;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;

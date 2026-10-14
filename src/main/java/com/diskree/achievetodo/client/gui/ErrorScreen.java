@@ -13,7 +13,7 @@ public class ErrorScreen extends AlertScreen {
 
     public ErrorScreen(Screen parent, String messageKey) {
         super(
-            () -> Minecraft.getInstance().setScreen(parent),
+            () -> Minecraft.getInstance().gui.setScreen(parent),
             AchieveToDoClient.translate("error.title")
                 .withStyle(ChatFormatting.RED),
             AchieveToDoClient.translate(messageKey)

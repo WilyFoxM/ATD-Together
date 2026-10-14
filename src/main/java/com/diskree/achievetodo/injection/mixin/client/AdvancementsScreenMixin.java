@@ -5,20 +5,19 @@ import com.diskree.achievetodo.client.gui.AdvancementsTabType;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.advancement.*;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.advancements.DisplayInfo;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementTabType;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
@@ -38,12 +37,12 @@ import java.util.Optional;
 public abstract class AdvancementsScreenMixin extends Screen {
 
     @Unique
-    private final ResourceLocation ADVANCEMENTS_TAB_MYSTIFIED_MASK_TEXTURE =
+    private final Identifier ADVANCEMENTS_TAB_MYSTIFIED_MASK_TEXTURE =
         AchieveToDoMod.getIdentifier("advancements_tab_mystified_mask");
 
     @Unique
     private boolean isMystifiedTab(@NotNull AdvancementTab tab) {
-        ResourceLocation advancementId = tab.getRootNode().holder().id();
+        Identifier advancementId = tab.getRootNode().holder().id();
         for (AdvancementsTabType advancementsTabType : AdvancementsTabType.values()) {
             if (advancementsTabType != null && advancementsTabType.getMystifiedTabId().equals(advancementId)) {
                 return true;
@@ -161,12 +160,12 @@ public abstract class AdvancementsScreenMixin extends Screen {
         method = "renderWindow",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;drawTab(Lnet/minecraft/client/gui/GuiGraphics;IIZ)V"
+            target = "Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;drawTab(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIZ)V"
         )
     )
     public void renderLockedTab(
         AdvancementTab tab,
-        GuiGraphics context,
+        GuiGraphicsExtractor context,
         int x,
         int y,
         boolean selected,

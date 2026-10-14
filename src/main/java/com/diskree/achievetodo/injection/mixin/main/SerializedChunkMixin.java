@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.level.ChunkPos;
@@ -88,7 +87,7 @@ public class SerializedChunkMixin implements SerializedChunkExtension {
         SerializableChunkData serializedChunk,
         @Local(argsOnly = true) @NotNull CompoundTag nbt
     ) {
-        CompoundTag featureLandmarksNbt = nbt.getCompound(Constants.NbtKey.FEATURE_LANDMARKS);
+        CompoundTag featureLandmarksNbt = nbt.getCompound(Constants.NbtKey.FEATURE_LANDMARKS).orElse(null);
         if (featureLandmarksNbt != null &&
             serializedChunk instanceof SerializedChunkExtension serializedChunkExtension
         ) {
@@ -130,25 +129,25 @@ public class SerializedChunkMixin implements SerializedChunkExtension {
                 return;
             }
             Map<LandmarkType, Set<DimensionalBlockBox>> featureLandmarks = null;
-            for (String landmarkName : featureLandmarksNbt.getAllKeys()) {
+            for (String landmarkName : featureLandmarksNbt.keySet()) {
                 LandmarkType landmarkType = LandmarkType.findByName(landmarkName);
                 if (landmarkType == null) {
                     continue;
                 }
-                ListTag blockBoxesNbt = featureLandmarksNbt.getList(landmarkName, Tag.TAG_COMPOUND);
+                ListTag blockBoxesNbt = featureLandmarksNbt.getList(landmarkName).orElse(null);
                 if (blockBoxesNbt == null) {
                     continue;
                 }
                 for (int i = 0; i < blockBoxesNbt.size(); i++) {
-                    CompoundTag blockBoxNbt = blockBoxesNbt.getCompound(i);
-                    if (!blockBoxesNbt.isEmpty()) {
+                    CompoundTag blockBoxNbt = blockBoxesNbt.getCompoundOrEmpty(i);
+                    if (!blockBoxNbt.isEmpty()) {
                         BoundingBox blockBox = new BoundingBox(
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_X),
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_Y),
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_Z),
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_X),
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_Y),
-                            blockBoxNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_Z)
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_X, 0),
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_Y, 0),
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_Z, 0),
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_X, 0),
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_Y, 0),
+                            blockBoxNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_Z, 0)
                         );
                         if (featureLandmarks == null) {
                             featureLandmarks = new HashMap<>();

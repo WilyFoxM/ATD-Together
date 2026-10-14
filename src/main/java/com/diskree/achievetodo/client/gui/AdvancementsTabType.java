@@ -8,7 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.client.gui.screens.advancements.AdvancementTabType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,7 +36,7 @@ public enum AdvancementsTabType {
     END,
     CHALLENGES;
 
-    public @NotNull ResourceLocation getMystifiedTabId() {
+    public @NotNull Identifier getMystifiedTabId() {
         return AchieveToDoMod.getIdentifier("locked_tab_" + getName() + "/root");
     }
 
@@ -54,7 +54,7 @@ public enum AdvancementsTabType {
         return findByAdvancement(advancement.holder().id());
     }
 
-    public static @Nullable AdvancementsTabType findByAdvancement(@NotNull ResourceLocation advancementId) {
+    public static @Nullable AdvancementsTabType findByAdvancement(@NotNull Identifier advancementId) {
         String[] pathSlices = advancementId.getPath().split("/");
         if (pathSlices.length == 2) {
             for (AdvancementsTabType tabType : values()) {

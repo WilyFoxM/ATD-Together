@@ -5,31 +5,27 @@ import com.diskree.achievetodo.ability.generation.AbilityAdvancementsGenerator;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.client.gui.AbilityUnlockedToastType;
 import com.diskree.achievetodo.client.gui.DesignCodePalette;
-import com.diskree.achievetodo.injection.extension.main.ArmorItemExtension;
-import com.diskree.achievetodo.injection.extension.main.MiningToolItemExtension;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
-import net.minecraft.block.*;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.item.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorMaterials;
-import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndGatewayBlock;
@@ -58,11 +54,11 @@ public enum AbilityType {
     OPEN_DOOR(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.PALE_OAK_DOOR),
     EAT_GLOW_BERRIES(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.GLOW_BERRIES),
     INTERACT_INSIDE_VILLAGE(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.VILLAGE),
-    SLEEP(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.LIGHT_GRAY_BED),
+    SLEEP(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.BED.lightGray()),
     EAT_POISONOUS_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.POISONOUS_POTATO),
     SNEAK(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.CHAINMAIL_LEGGINGS),
     SPRINT(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.CHAINMAIL_BOOTS),
-    OPEN_INVENTORY(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.LIGHT_GRAY_BUNDLE),
+    OPEN_INVENTORY(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.DYED_BUNDLE.lightGray()),
     BREAK_BLOCKS(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.COBBLESTONE),
     EAT_SUSPICIOUS_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.SUSPICIOUS_STEW),
     USE_GOLDEN_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.GOLD),
@@ -192,7 +188,7 @@ public enum AbilityType {
     EAT_COOKED_BEEF(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_BEEF),
     OPEN_LOOM(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.LOOM),
     USE_CAMPFIRE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CAMPFIRE),
-    OPEN_SHULKER_BOX(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.LIGHT_GRAY_SHULKER_BOX),
+    OPEN_SHULKER_BOX(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.DYED_SHULKER_BOX.lightGray()),
     EAT_GOLDEN_CARROT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.GOLDEN_CARROT),
     TRADE_WITH_TOOLSMITH(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.TOOLSMITH),
     TRADE_WITH_LIBRARIAN(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.LIBRARIAN),
@@ -206,7 +202,7 @@ public enum AbilityType {
     private final ToolMaterial toolMaterial;
     private final ArmorMaterial equipmentMaterial;
     private final Class<? extends Portal> portal;
-    private final VillagerProfession villager;
+    private final ResourceKey<VillagerProfession> villager;
     private final LandmarkType landmarkType;
 
     AbilityType(AbilityUnlockedToastType unlockToastType, AbilitiesHierarchyLayerType hierarchyLayerType, Item item) {
@@ -233,7 +229,7 @@ public enum AbilityType {
         this(unlockToastType, hierarchyLayerType, null, null, null, null, null, portal, null, null);
     }
 
-    AbilityType(AbilityUnlockedToastType unlockToastType, AbilitiesHierarchyLayerType hierarchyLayerType, VillagerProfession villager) {
+    AbilityType(AbilityUnlockedToastType unlockToastType, AbilitiesHierarchyLayerType hierarchyLayerType, ResourceKey<VillagerProfession> villager) {
         this(unlockToastType, hierarchyLayerType, null, null, null, null, null, null, villager, null);
     }
 
@@ -250,7 +246,7 @@ public enum AbilityType {
         ToolMaterial toolMaterial,
         ArmorMaterial equipmentMaterial,
         Class<? extends Portal> portal,
-        VillagerProfession villager,
+        ResourceKey<VillagerProfession> villager,
         LandmarkType landmarkType
     ) {
         this.hierarchyLayerType = hierarchyLayerType;
@@ -312,22 +308,10 @@ public enum AbilityType {
                 .orElseThrow();
         }
         if (toolMaterial != null) {
-            return BuiltInRegistries.ITEM.stream()
-                .filter(item -> item instanceof PickaxeItem pickaxeItem &&
-                    pickaxeItem instanceof MiningToolItemExtension miningToolItem &&
-                    miningToolItem.achievetodo$getMaterial() == toolMaterial
-                )
-                .findFirst()
-                .orElse(null);
+            return EquipmentMaterials.getToolIcon(toolMaterial);
         }
         if (equipmentMaterial != null) {
-            return BuiltInRegistries.ITEM.stream()
-                .filter(item -> item instanceof ArmorItemExtension armorItemExtension &&
-                    armorItemExtension.achievetodo$getEquipmentType() == ArmorType.CHESTPLATE &&
-                    armorItemExtension.achievetodo$getMaterial() == equipmentMaterial
-                )
-                .findFirst()
-                .orElse(null);
+            return EquipmentMaterials.getArmorIcon(equipmentMaterial);
         }
         if (portal != null) {
             return switch (this) {
@@ -338,7 +322,7 @@ public enum AbilityType {
             };
         }
         if (villager != null) {
-            PoiType poi = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getValue(ResourceLocation.withDefaultNamespace(villager.name()));
+            PoiType poi = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getValue(villager.identifier());
             if (poi != null && poi.matchingStates() != null) {
                 List<BlockState> blockStates = new ArrayList<>(poi.matchingStates());
                 BlockState blockState = blockStates.getFirst();
@@ -470,7 +454,7 @@ public enum AbilityType {
         return findByAdvancement(advancement.id());
     }
 
-    public static @Nullable AbilityType findByAdvancement(ResourceLocation advancementId) {
+    public static @Nullable AbilityType findByAdvancement(Identifier advancementId) {
         if (advancementId == null || !BuildConfig.MOD_ID.equals(advancementId.getNamespace())) {
             return null;
         }
@@ -497,6 +481,10 @@ public enum AbilityType {
         return null;
     }
 
+    public static @Nullable AbilityType findToolUsageAbility(ItemStack stack) {
+        return findToolMaterialUsageAbility(EquipmentMaterials.findToolMaterial(stack));
+    }
+
     public static @Nullable AbilityType findToolMaterialUsageAbility(ToolMaterial toolMaterial) {
         if (toolMaterial == null) {
             return null;
@@ -509,19 +497,20 @@ public enum AbilityType {
         return null;
     }
 
-    public static @Nullable AbilityType findEquipmentEquipAbility(Item item) {
-        if (item == null) {
+    public static @Nullable AbilityType findEquipmentEquipAbility(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
             return null;
         }
-        if (item == Items.TURTLE_HELMET) {
+        if (stack.is(Items.TURTLE_HELMET)) {
             return EQUIP_TURTLE_HELMET;
         }
-        if (item == Items.ELYTRA) {
+        if (stack.is(Items.ELYTRA)) {
             return EQUIP_ELYTRA;
         }
-        if (item instanceof ArmorItemExtension armorItemExtension) {
+        ArmorMaterial armorMaterial = EquipmentMaterials.findArmorMaterial(stack);
+        if (armorMaterial != null) {
             for (AbilityType abilityType : values()) {
-                if (armorItemExtension.achievetodo$getMaterial() == abilityType.equipmentMaterial) {
+                if (armorMaterial == abilityType.equipmentMaterial) {
                     return abilityType;
                 }
             }
@@ -541,12 +530,12 @@ public enum AbilityType {
         return null;
     }
 
-    public static @Nullable AbilityType findTradeAbility(VillagerProfession profession) {
+    public static @Nullable AbilityType findTradeAbility(Holder<VillagerProfession> profession) {
         if (profession == null) {
             return null;
         }
         for (AbilityType abilityType : values()) {
-            if (profession == abilityType.villager) {
+            if (abilityType.villager != null && profession.is(abilityType.villager)) {
                 return abilityType;
             }
         }

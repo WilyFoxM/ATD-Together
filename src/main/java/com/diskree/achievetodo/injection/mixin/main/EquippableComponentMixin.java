@@ -29,7 +29,7 @@ public class EquippableComponentMixin {
         Player player,
         CallbackInfoReturnable<InteractionResult> cir
     ) {
-        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack.getItem()))) {
+        if (AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack))) {
             cir.setReturnValue(InteractionResult.PASS);
         }
     }

@@ -37,11 +37,8 @@ public class MinecraftClientMixin {
         if (screen instanceof AdvancementsScreen) {
             if (AchieveToDoClient.isNotReady()) {
                 if (player != null) {
-                    player.displayClientMessage(
-                        AchieveToDoClient.translate("error.not_ready_yet")
-                            .withStyle(ChatFormatting.RED),
-                        true
-                    );
+                    player.sendOverlayMessage(AchieveToDoClient.translate("error.not_ready_yet")
+                            .withStyle(ChatFormatting.RED));
                 }
                 ci.cancel();
             } else if (client.getTutorial().instance

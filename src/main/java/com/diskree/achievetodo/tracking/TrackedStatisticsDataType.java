@@ -7,11 +7,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.StatType;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -20,7 +21,7 @@ public enum TrackedStatisticsDataType {
     ICEOLOGER_SHOULDVE_WON(
         "blazeandcave:animal/iceologer_shouldve_won",
         Stats.ENTITY_KILLED,
-        EntityType.GLOW_SQUID,
+        EntityTypes.GLOW_SQUID,
         100,
         false
     ),
@@ -41,7 +42,7 @@ public enum TrackedStatisticsDataType {
     RING_OF_THE_END(
         "blazeandcave:end/ring_of_the_end",
         Stats.ENTITY_KILLED,
-        EntityType.ENDER_DRAGON,
+        EntityTypes.ENDER_DRAGON,
         20,
         false
     ),
@@ -414,7 +415,7 @@ public enum TrackedStatisticsDataType {
         return STATISTICS_DATA.get(stat);
     }
 
-    public static @Nullable TrackedStatisticsDataType findByAdvancement(@NotNull ResourceLocation advancementId) {
+    public static @Nullable TrackedStatisticsDataType findByAdvancement(@NotNull Identifier advancementId) {
         for (TrackedStatisticsDataType type : TrackedStatisticsDataType.values()) {
             if (advancementId.toString().equals(type.advancementId)) {
                 return type;

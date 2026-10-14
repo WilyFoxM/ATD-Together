@@ -18,13 +18,13 @@ import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.advancements.CriterionProgress;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,7 +42,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class AdvancementWidgetMixin {
 
     @Unique
-    private static final ResourceLocation ABILITY_MYSTIFIED_MASK_TEXTURE =
+    private static final Identifier ABILITY_MYSTIFIED_MASK_TEXTURE =
         AchieveToDoMod.getIdentifier("ability_mystified_mask");
 
     @Unique
@@ -96,7 +96,7 @@ public class AdvancementWidgetMixin {
         DisplayInfo display,
         CallbackInfo ci
     ) {
-        ResourceLocation advancementId = advancement.holder().id();
+        Identifier advancementId = advancement.holder().id();
         trackedScoreType = TrackedScoreType.findByAdvancement(advancementId);
         if (trackedScoreType == null) {
             trackedNearbyEntitiesType = TrackedNearbyEntitiesType.findByAdvancement(advancementId);
@@ -185,11 +185,11 @@ public class AdvancementWidgetMixin {
         method = "draw",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/gui/GuiGraphics;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/ResourceLocation;IIII)V"
+            target = "Lnet/minecraft/minecraft/gui/GuiGraphicsExtractor;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIII)V"
         ),
         index = 1
     )
-    private ResourceLocation renderMystifiedMask(ResourceLocation original) {
+    private Identifier renderMystifiedMask(Identifier original) {
         return shouldRenderMystifiedMask() ? ABILITY_MYSTIFIED_MASK_TEXTURE : original;
     }
 
@@ -197,11 +197,11 @@ public class AdvancementWidgetMixin {
         method = "draw",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/gui/GuiGraphics;renderFakeItem(Lnet/minecraft/world/item/ItemStack;II)V"
+            target = "Lnet/minecraft/minecraft/gui/GuiGraphicsExtractor;renderFakeItem(Lnet/minecraft/world/item/ItemStack;II)V"
         )
     )
     private void hideAdvancementIconForMystifiedAbility(
-        GuiGraphics instance,
+        GuiGraphicsExtractor instance,
         ItemStack stack,
         int x,
         int y,

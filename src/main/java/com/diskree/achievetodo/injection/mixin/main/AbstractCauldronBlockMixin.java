@@ -4,7 +4,6 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.world.InteractionHand;
@@ -14,17 +13,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(AbstractCauldronBlock.class)
 public class AbstractCauldronBlockMixin {
-
-    @Shadow
-    @Final
-    protected CauldronInteraction.InteractionMap interactions;
 
     @WrapOperation(
         method = "useItemOn",
@@ -43,7 +36,7 @@ public class AbstractCauldronBlockMixin {
         ItemStack stack,
         Operation<InteractionResult> original
     ) {
-        if (behavior != ((Object2ObjectOpenHashMap<?, ?>) interactions.map()).defaultReturnValue()) {
+        if (behavior != CauldronInteraction.DEFAULT) {
             if (AchieveToDoMod.isTargetInLockedLandmark(player, world, blockPos) ||
                 AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_CAULDRON)
             ) {

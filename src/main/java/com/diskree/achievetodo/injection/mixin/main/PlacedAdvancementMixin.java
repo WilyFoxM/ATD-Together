@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.*;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Mixin(AdvancementNode.class)
 public abstract class PlacedAdvancementMixin {
@@ -81,7 +81,7 @@ public abstract class PlacedAdvancementMixin {
         }
         if (sortedChildren == null) {
             sortedChildren = new ArrayList<>(children);
-            ResourceLocation advancementId = holder.id();
+            Identifier advancementId = holder.id();
             if (customChildrenOrderMap.containsKey(advancementId.toString())) {
                 List<String> customChildrenIds = customChildrenOrderMap.get(advancementId.toString());
                 sortedChildren.sort(Comparator.comparingInt(child ->

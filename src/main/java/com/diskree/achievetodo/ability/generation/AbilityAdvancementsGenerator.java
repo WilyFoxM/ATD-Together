@@ -4,24 +4,28 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.BuildConfig;
 import com.diskree.achievetodo.client.AchieveToDoClient;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricAdvancementProvider;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementRewards;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.CriteriaTriggers;
-import net.minecraft.advancements.critereon.ImpossibleTrigger;
-import net.minecraft.advancements.critereon.PlayerTrigger;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.advancements.triggers.ImpossibleTrigger;
+import net.minecraft.advancements.triggers.PlayerTrigger;
+import net.minecraft.core.ClientAsset;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -35,17 +39,17 @@ public class AbilityAdvancementsGenerator extends FabricAdvancementProvider {
     public static final Block TAB_BACKGROUND = Blocks.PALE_MOSS_BLOCK;
 
     protected AbilityAdvancementsGenerator(
-        FabricDataOutput output,
+        FabricPackOutput output,
         CompletableFuture<HolderLookup.Provider> registryLookup
     ) {
         super(output, registryLookup);
     }
 
-    public static @NotNull ResourceLocation buildAdvancementId(@NotNull AbilityType ability) {
+    public static @NotNull Identifier buildAdvancementId(@NotNull AbilityType ability) {
         return buildAdvancementId(ability.getName());
     }
 
-    private static @NotNull ResourceLocation buildAdvancementId(String suffix) {
+    private static @NotNull Identifier buildAdvancementId(String suffix) {
         return AchieveToDoMod.getIdentifier(ABILITY_PATH_PREFIX + suffix);
     }
 
@@ -56,22 +60,24 @@ public class AbilityAdvancementsGenerator extends FabricAdvancementProvider {
     ) {
         AdvancementHolder rootAdvancement = Advancement.Builder
             .recipeAdvancement()
-            .display(
-                Items.BARRIER,
+            .display(new DisplayInfo(
+                new ItemStackTemplate(Items.BARRIER),
                 Component.literal(BuildConfig.MOD_NAME),
                 AchieveToDoClient.translate("description"),
-                ResourceLocation.withDefaultNamespace("textures/block/" + BuiltInRegistries.BLOCK.getKey(TAB_BACKGROUND).getPath() + ".png"),
+                Optional.of(new ClientAsset.ResourceTexture(
+                    Identifier.withDefaultNamespace("block/" + BuiltInRegistries.BLOCK.getKey(TAB_BACKGROUND).getPath())
+                )),
                 AdvancementType.TASK,
                 false,
                 false,
                 false
-            )
-            .criterion("tick", PlayerTrigger.TriggerInstance.tick())
+            ))
+            .addCriterion("tick", PlayerTrigger.TriggerInstance.tick())
             .build(buildAdvancementId("root"));
         consumer.accept(rootAdvancement);
 
         for (AbilityType abilityType : AbilityType.values()) {
-            ResourceLocation advancementId = buildAdvancementId(abilityType);
+            Identifier advancementId = buildAdvancementId(abilityType);
             consumer.accept(Advancement.Builder
                 .recipeAdvancement()
                 .parent(rootAdvancement)
@@ -79,7 +85,6 @@ public class AbilityAdvancementsGenerator extends FabricAdvancementProvider {
                     abilityType.getIcon(),
                     abilityType.getTitle(),
                     abilityType.getDescription(),
-                    null,
                     AdvancementType.TASK,
                     true,
                     false,

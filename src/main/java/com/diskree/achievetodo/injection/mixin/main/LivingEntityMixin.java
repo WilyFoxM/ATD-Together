@@ -23,7 +23,7 @@ public class LivingEntityMixin {
     public void lockEquip(ItemStack stack, EquipmentSlot slot, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity livingEntity = (LivingEntity) (Object) this;
         if (livingEntity instanceof Player player &&
-            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack.getItem()))
+            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack))
         ) {
             cir.setReturnValue(false);
         }
@@ -54,7 +54,7 @@ public class LivingEntityMixin {
     public void lockEquip(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity livingEntity = (LivingEntity) (Object) this;
         if (livingEntity instanceof Player player &&
-            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack.getItem()))
+            AchieveToDoMod.isAbilityLocked(player, AbilityType.findEquipmentEquipAbility(stack))
         ) {
             cir.setReturnValue(false);
         }

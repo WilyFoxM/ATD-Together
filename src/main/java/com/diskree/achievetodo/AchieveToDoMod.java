@@ -9,7 +9,7 @@ import com.diskree.achievetodo.server.AchieveToDoServer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -39,8 +39,8 @@ public class AchieveToDoMod implements ModInitializer {
         return server;
     }
 
-    public static @NotNull ResourceLocation getIdentifier(String path) {
-        return ResourceLocation.fromNamespaceAndPath(BuildConfig.MOD_ID, path);
+    public static @NotNull Identifier getIdentifier(String path) {
+        return Identifier.fromNamespaceAndPath(BuildConfig.MOD_ID, path);
     }
 
     public static boolean isAbilityLocked(@Nullable Player player, @Nullable AbilityType abilityType) {
@@ -55,7 +55,7 @@ public class AchieveToDoMod implements ModInitializer {
         if (player == null || abilityType == null) {
             return false;
         }
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return AchieveToDoClient.isAbilityLocked(abilityType, checkOnly);
         }
         return player instanceof ServerPlayer serverPlayer &&
@@ -91,7 +91,7 @@ public class AchieveToDoMod implements ModInitializer {
         if (targetDimensionType == null) {
             return false;
         }
-        if (actor.level().isClientSide) {
+        if (actor.level().isClientSide()) {
             return AchieveToDoClient.isTargetInLockedLandmark(targetDimensionType, targetBox);
         }
         if (server != null && actor instanceof ServerPlayer serverPlayer) {
@@ -101,40 +101,40 @@ public class AchieveToDoMod implements ModInitializer {
     }
 
     private static void registerPayloads() {
-        PayloadTypeRegistry.playC2S().register(
+        PayloadTypeRegistry.serverboundPlay().register(
             DemystifyAbilityPayload.ID,
             DemystifyAbilityPayload.CODEC
         );
 
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             SyncAbilitiesConfigurationPayload.ID,
             SyncAbilitiesConfigurationPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             SyncObtainedAdvancementsCountPayload.ID,
             SyncObtainedAdvancementsCountPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             LandmarksLockedStatusChangedPayload.ID,
             LandmarksLockedStatusChangedPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             LandmarkTypesUnlockedPayload.ID,
             LandmarkTypesUnlockedPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             LockedLandmarkResizedPayload.ID,
             LockedLandmarkResizedPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             ScoreProgressChangedPayload.ID,
             ScoreProgressChangedPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             StatisticsDataProgressChangedPayload.ID,
             StatisticsDataProgressChangedPayload.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             CheckTargetInLockedLandmarkPayload.ID,
             CheckTargetInLockedLandmarkPayload.CODEC
         );

@@ -76,22 +76,22 @@ public class StructureStartMixin implements StructureStartExtension {
         StructureStart original,
         @Local(argsOnly = true) @NotNull CompoundTag nbt
     ) {
-        CompoundTag landmarkNbt = nbt.getCompound(Constants.NbtKey.STRUCTURE_LANDMARK);
+        CompoundTag landmarkNbt = nbt.getCompoundOrEmpty(Constants.NbtKey.STRUCTURE_LANDMARK);
         if (landmarkNbt.contains(Constants.NbtKey.LANDMARK_TYPE) &&
             original instanceof StructureStartExtension structureStartExtension
         ) {
-            LandmarkType landmarkType = LandmarkType.findByName(landmarkNbt.getString(Constants.NbtKey.LANDMARK_TYPE));
+            LandmarkType landmarkType = LandmarkType.findByName(landmarkNbt.getStringOr(Constants.NbtKey.LANDMARK_TYPE, ""));
             if (landmarkType != null) {
                 structureStartExtension.achievetodo$setLandmarkType(landmarkType);
                 if (landmarkNbt.contains(Constants.NbtKey.BLOCK_BOX_MIN_X)) {
                     structureStartExtension.achievetodo$setLandmarkBlockBox(
                         new BoundingBox(
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_X),
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_Y),
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MIN_Z),
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_X),
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_Y),
-                            landmarkNbt.getInt(Constants.NbtKey.BLOCK_BOX_MAX_Z)
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_X, 0),
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_Y, 0),
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MIN_Z, 0),
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_X, 0),
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_Y, 0),
+                            landmarkNbt.getIntOr(Constants.NbtKey.BLOCK_BOX_MAX_Z, 0)
                         )
                     );
                 }
