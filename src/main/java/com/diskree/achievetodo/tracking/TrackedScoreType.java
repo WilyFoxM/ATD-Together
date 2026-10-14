@@ -193,6 +193,30 @@ public enum TrackedScoreType {
         true,
         "bac_inv_rocketman"
     ),
+    WHERES_THE_HONEY_LEBOWSKI(
+        "blazeandcave:animal/wheres_the_honey_lebowski",
+        100,
+        false,
+        "bac_consume_honey_bottle"
+    ),
+    PUPIL_POPPERS(
+        "blazeandcave:monsters/pupil_poppers",
+        1000,
+        false,
+        "bac_consume_spider_eye"
+    ),
+    CERTIFIED_SPUD_CHOMPER(
+        "blazeandcave:farming/certified_spud_chomper",
+        100,
+        false,
+        "bac_consume_poisonous_potato"
+    ),
+    LE_CREAK_CEST_CHIC(
+        "blazeandcave:biomes/le_creak_cest_chic",
+        50,
+        false,
+        "bac_creaking_count"
+    ),
     LOSER(
         "blazeandcave:weaponry/loser",
         2,

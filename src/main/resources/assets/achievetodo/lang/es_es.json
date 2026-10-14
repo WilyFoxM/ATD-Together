@@ -1,0 +1,700 @@
+{
+  "achievetodo.world_creation_tab.progression.chaos": "Caos",
+
+  "achievetodo.world_creation_tab.progression.chaos.tooltip": "El modo recomendado: las habilidades se reparten al azar según la semilla del mundo. Cada partida se convierte en una experiencia y un desafío únicos que reflejan el verdadero espíritu de AchieveToDo.",
+  "achievetodo.world_creation_tab.progression.hard.tooltip": "Este modo se parece más a un RPG, donde los progresos cobran protagonismo frente a la idea principal de AchieveToDo. Las habilidades se desbloquean de forma que abarcan todos los progresos de BlazeandCave, y el primero tendrás que conseguirlo a ciegas.",
+  "achievetodo.world_creation_tab.progression.normal.tooltip": "Parecido al modo Difícil, pero las habilidades se desbloquean más rápido para mantener siempre el ritmo: a menudo estarás a un paso del siguiente desbloqueo. De las habilidades básicas, solo la visión está disponible desde el principio.",
+  "achievetodo.world_creation_tab.progression.easy.tooltip": "Parecido al modo Normal, pero las habilidades se desbloquean todavía más rápido. Todas las habilidades básicas están disponibles desde el principio.",
+  "achievetodo.world_creation_tab.progression.custom.tooltip": "Configuración creada por el usuario",
+
+  "achievetodo.world_creation_tab.cooperative_mode": "Modo cooperativo",
+  "achievetodo.world_creation_tab.cooperative_mode.tooltip": "Al jugar en LAN puedes activar el modo de progresos cooperativo. En este modo, cualquier progreso que consiga un jugador se comparte automáticamente con todos los demás. Si prefieres competir, desactívalo y cada jugador tendrá sus propios progresos.",
+
+  "achievetodo.world_creation_tab.rewards.title": "Recompensas",
+  "achievetodo.world_creation_tab.rewards.items": "Objetos",
+  "achievetodo.world_creation_tab.rewards.items.tooltip": "Recibirás objetos al completar progresos. Por ejemplo, unos cuantos troncos al talar tu primer árbol.",
+  "achievetodo.world_creation_tab.rewards.experience": "Experiencia",
+  "achievetodo.world_creation_tab.rewards.experience.tooltip": "Recibirás experiencia al completar progresos. Los más difíciles están especialmente bien recompensados.",
+  "achievetodo.world_creation_tab.rewards.trophy": "Trofeos",
+  "achievetodo.world_creation_tab.rewards.trophy.tooltip": "Recibirás objetos de colección exclusivos al completar progresos. ¡Perfecto si te encanta reunir trofeos raros, e incluso construir tu propio salón de la fama!",
+
+  "achievetodo.world_creation_tab.generation.title": "Generación personalizada",
+  "achievetodo.world_creation_tab.generation.overworld": "Superficie",
+  "achievetodo.world_creation_tab.generation.overworld.tooltip": "Terralith: explora casi 100 biomas nuevos, entre el realismo y la fantasía ligera, usando solo bloques del juego original.",
+  "achievetodo.world_creation_tab.generation.nether": "Nether",
+  "achievetodo.world_creation_tab.generation.nether.tooltip": "Amplified Nether: el sueño de cualquier explorador del Nether, con el doble de altura y un terreno amplificado. ¿Qué más se puede pedir?",
+  "achievetodo.world_creation_tab.generation.end": "End",
+  "achievetodo.world_creation_tab.generation.end.tooltip": "Nullscape: convierte el aburrido End original en una dimensión alienígena con el terreno más surrealista imaginable. Añade además un par de biomas nuevos sin dejar de ser un lugar desolado.",
+  "achievetodo.world_creation_tab.generation.unavailable.tooltip": "Todavía no está disponible para Minecraft 26.3: faltan los paquetes de compatibilidad de BACAP para esta versión.",
+
+  "achievetodo.downloader.download": "Descargar",
+  "achievetodo.downloader.download.tooltip": "Este archivo se descargará con tu navegador.",
+  "achievetodo.downloader.select_file": "Seleccionar archivo",
+  "achievetodo.downloader.learn_more": "Más información…",
+  "achievetodo.downloader.learn_more.tooltip": "¡Visita la página del proyecto para apoyar a sus creadores!",
+  "achievetodo.downloader.title_prefix": "Para jugar necesitas descargar ",
+
+  "achievetodo.downloader.reason.bacap": "El paquete principal de progresos",
+  "achievetodo.downloader.reason.bacap_hardcore": "Añade compatibilidad con el modo extremo en BACAP",
+  "achievetodo.downloader.reason.bacap_terralith": "Añade a BACAP compatibilidad con Terralith",
+  "achievetodo.downloader.reason.bacap_amplified_nether": "Añade a BACAP compatibilidad con Amplified Nether",
+  "achievetodo.downloader.reason.bacap_nullscape": "Añade a BACAP compatibilidad con Nullscape",
+  "achievetodo.downloader.reason.terralith": "Es necesario porque has activado Terralith",
+  "achievetodo.downloader.reason.amplified_nether": "Es necesario porque has activado Amplified Nether",
+  "achievetodo.downloader.reason.nullscape": "Es necesario porque has activado Nullscape",
+  "achievetodo.downloader.reason.outdated": "El mundo seleccionado usa una versión desactualizada del paquete de datos necesario.",
+
+  "achievetodo.downloader.manually_info": "Este archivo no se puede descargar desde el juego.\nDescárgalo manualmente y luego continúa.",
+  "achievetodo.downloader.automatically_info": "Este archivo se puede descargar directamente desde el juego.",
+
+  "achievetodo.error.title": "¡Vaya!",
+  "achievetodo.error.wrong_datapack_file": "Este archivo no es correcto. Comprueba que lo has descargado con el botón «Descargar» e inténtalo de nuevo.",
+  "achievetodo.error.integrity_check_failed": "No se puede cargar este mundo porque ha fallado la comprobación de integridad.",
+  "achievetodo.error.not_ready_yet": "No disponible: todavía no se ha cargado el número de progresos",
+  "achievetodo.error.unknown": "Error desconocido. Comprueba que tienes espacio libre en el disco o reinicia el ordenador e inténtalo de nuevo.",
+
+  "achievetodo.tutorial.open_advancements.title": "Abre los progresos",
+  "achievetodo.tutorial.open_advancements.description": "Pulsa %s",
+
+  "achievetodo.description": "¡Todas tus mecánicas favoritas de Minecraft están bloqueadas! Completa progresos para recuperarlas.",
+
+  "achievetodo.advancements_tab_mystified_tooltip.biomes": "Mata a una criatura para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.adventure": "Mata a una criatura para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.weaponry": "Consigue una espada para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.husbandry": "Come algo para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.monsters": "Consigue una espada para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.mining": "Consigue un pico para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.building": "Consigue una mesa de crafteo para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.farming": "Consigue una azada para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.nether": "Viaja al Nether para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.end": "Viaja al End para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.statistics": "Sobrevive a la primera noche para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.redstone": "Consigue redstone para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.potion": "Prepara una poción para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.enchanting": "Encanta un objeto en la mesa de encantamientos para desbloquear esta pestaña",
+  "achievetodo.advancements_tab_mystified_tooltip.challenges": "Mata al dragón del End para desbloquear esta pestaña",
+
+  "achievetodo.suggest_install_advancements_search_mod": "Para navegar por los progresos, instala el mod ",
+
+  "achievetodo.ability.eat_apple.name": "Manzana",
+  "achievetodo.ability.eat_apple.description": "Poder comer una manzana",
+  "achievetodo.ability.eat_apple.locked_message": "No puedes comer manzanas",
+
+  "achievetodo.ability.eat_baked_potato.name": "Patata asada",
+  "achievetodo.ability.eat_baked_potato.description": "Poder comer una patata asada",
+  "achievetodo.ability.eat_baked_potato.locked_message": "No puedes comer patatas asadas",
+
+  "achievetodo.ability.eat_beef.name": "Ternera cruda",
+  "achievetodo.ability.eat_beef.description": "Poder comer ternera cruda",
+  "achievetodo.ability.eat_beef.locked_message": "No puedes comer ternera cruda",
+
+  "achievetodo.ability.eat_beetroot.name": "Remolacha",
+  "achievetodo.ability.eat_beetroot.description": "Poder comer una remolacha",
+  "achievetodo.ability.eat_beetroot.locked_message": "No puedes comer remolachas",
+
+  "achievetodo.ability.eat_beetroot_soup.name": "Sopa de remolacha",
+  "achievetodo.ability.eat_beetroot_soup.description": "Poder comer sopa de remolacha",
+  "achievetodo.ability.eat_beetroot_soup.locked_message": "No puedes comer sopa de remolacha",
+
+  "achievetodo.ability.eat_bread.name": "Pan",
+  "achievetodo.ability.eat_bread.description": "Poder comer pan",
+  "achievetodo.ability.eat_bread.locked_message": "No puedes comer pan",
+
+  "achievetodo.ability.eat_carrot.name": "Zanahoria",
+  "achievetodo.ability.eat_carrot.description": "Poder comer una zanahoria",
+  "achievetodo.ability.eat_carrot.locked_message": "No puedes comer zanahorias",
+
+  "achievetodo.ability.eat_chicken.name": "Pollo crudo",
+  "achievetodo.ability.eat_chicken.description": "Poder comer pollo crudo",
+  "achievetodo.ability.eat_chicken.locked_message": "No puedes comer pollo crudo",
+
+  "achievetodo.ability.eat_chorus_fruit.name": "Fruta coral",
+  "achievetodo.ability.eat_chorus_fruit.description": "Poder comer una fruta coral",
+  "achievetodo.ability.eat_chorus_fruit.locked_message": "No puedes comer frutas coral",
+
+  "achievetodo.ability.eat_cod.name": "Bacalao crudo",
+  "achievetodo.ability.eat_cod.description": "Poder comer bacalao crudo",
+  "achievetodo.ability.eat_cod.locked_message": "No puedes comer bacalao crudo",
+
+  "achievetodo.ability.eat_cooked_beef.name": "Filete",
+  "achievetodo.ability.eat_cooked_beef.description": "Poder comer un filete",
+  "achievetodo.ability.eat_cooked_beef.locked_message": "No puedes comer filetes",
+
+  "achievetodo.ability.eat_cooked_chicken.name": "Pollo asado",
+  "achievetodo.ability.eat_cooked_chicken.description": "Poder comer pollo asado",
+  "achievetodo.ability.eat_cooked_chicken.locked_message": "No puedes comer pollo asado",
+
+  "achievetodo.ability.eat_cooked_cod.name": "Bacalao asado",
+  "achievetodo.ability.eat_cooked_cod.description": "Poder comer bacalao asado",
+  "achievetodo.ability.eat_cooked_cod.locked_message": "No puedes comer bacalao asado",
+
+  "achievetodo.ability.eat_cooked_mutton.name": "Cordero asado",
+  "achievetodo.ability.eat_cooked_mutton.description": "Poder comer cordero asado",
+  "achievetodo.ability.eat_cooked_mutton.locked_message": "No puedes comer cordero asado",
+
+  "achievetodo.ability.eat_cooked_porkchop.name": "Chuleta de cerdo asada",
+  "achievetodo.ability.eat_cooked_porkchop.description": "Poder comer una chuleta de cerdo asada",
+  "achievetodo.ability.eat_cooked_porkchop.locked_message": "No puedes comer chuletas de cerdo asadas",
+
+  "achievetodo.ability.eat_cooked_rabbit.name": "Conejo asado",
+  "achievetodo.ability.eat_cooked_rabbit.description": "Poder comer conejo asado",
+  "achievetodo.ability.eat_cooked_rabbit.locked_message": "No puedes comer conejo asado",
+
+  "achievetodo.ability.eat_cooked_salmon.name": "Salmón asado",
+  "achievetodo.ability.eat_cooked_salmon.description": "Poder comer salmón asado",
+  "achievetodo.ability.eat_cooked_salmon.locked_message": "No puedes comer salmón asado",
+
+  "achievetodo.ability.eat_cookie.name": "Galleta",
+  "achievetodo.ability.eat_cookie.description": "Poder comer una galleta",
+  "achievetodo.ability.eat_cookie.locked_message": "No puedes comer galletas",
+
+  "achievetodo.ability.eat_dried_kelp.name": "Algas secas",
+  "achievetodo.ability.eat_dried_kelp.description": "Poder comer algas secas",
+  "achievetodo.ability.eat_dried_kelp.locked_message": "No puedes comer algas secas",
+
+  "achievetodo.ability.eat_enchanted_golden_apple.name": "Manzana de oro encantada",
+  "achievetodo.ability.eat_enchanted_golden_apple.description": "Poder comer una manzana de oro encantada",
+  "achievetodo.ability.eat_enchanted_golden_apple.locked_message": "No puedes comer manzanas de oro encantadas",
+
+  "achievetodo.ability.eat_glow_berries.name": "Bayas luminosas",
+  "achievetodo.ability.eat_glow_berries.description": "Poder comer bayas luminosas",
+  "achievetodo.ability.eat_glow_berries.locked_message": "No puedes comer bayas luminosas",
+
+  "achievetodo.ability.eat_golden_apple.name": "Manzana de oro",
+  "achievetodo.ability.eat_golden_apple.description": "Poder comer una manzana de oro",
+  "achievetodo.ability.eat_golden_apple.locked_message": "No puedes comer manzanas de oro",
+
+  "achievetodo.ability.eat_golden_carrot.name": "Zanahoria dorada",
+  "achievetodo.ability.eat_golden_carrot.description": "Poder comer una zanahoria dorada",
+  "achievetodo.ability.eat_golden_carrot.locked_message": "No puedes comer zanahorias doradas",
+
+  "achievetodo.ability.eat_honey.name": "Miel",
+  "achievetodo.ability.eat_honey.description": "Poder tomar miel",
+  "achievetodo.ability.eat_honey.locked_message": "No puedes tomar miel",
+
+  "achievetodo.ability.eat_melon_slice.name": "Rodaja de sandía",
+  "achievetodo.ability.eat_melon_slice.description": "Poder comer una rodaja de sandía",
+  "achievetodo.ability.eat_melon_slice.locked_message": "No puedes comer rodajas de sandía",
+
+  "achievetodo.ability.eat_mushroom_stew.name": "Estofado de champiñones",
+  "achievetodo.ability.eat_mushroom_stew.description": "Poder comer estofado de champiñones",
+  "achievetodo.ability.eat_mushroom_stew.locked_message": "No puedes comer estofado de champiñones",
+
+  "achievetodo.ability.eat_mutton.name": "Cordero crudo",
+  "achievetodo.ability.eat_mutton.description": "Poder comer cordero crudo",
+  "achievetodo.ability.eat_mutton.locked_message": "No puedes comer cordero crudo",
+
+  "achievetodo.ability.eat_poisonous_potato.name": "Patata venenosa",
+  "achievetodo.ability.eat_poisonous_potato.description": "Poder comer una patata venenosa",
+  "achievetodo.ability.eat_poisonous_potato.locked_message": "No puedes comer patatas venenosas",
+
+  "achievetodo.ability.eat_porkchop.name": "Chuleta de cerdo cruda",
+  "achievetodo.ability.eat_porkchop.description": "Poder comer una chuleta de cerdo cruda",
+  "achievetodo.ability.eat_porkchop.locked_message": "No puedes comer chuletas de cerdo crudas",
+
+  "achievetodo.ability.eat_potato.name": "Patata",
+  "achievetodo.ability.eat_potato.description": "Poder comer una patata",
+  "achievetodo.ability.eat_potato.locked_message": "No puedes comer patatas",
+
+  "achievetodo.ability.eat_pufferfish.name": "Pez globo",
+  "achievetodo.ability.eat_pufferfish.description": "Poder comer un pez globo",
+  "achievetodo.ability.eat_pufferfish.locked_message": "No puedes comer peces globo",
+
+  "achievetodo.ability.eat_pumpkin_pie.name": "Pastel de calabaza",
+  "achievetodo.ability.eat_pumpkin_pie.description": "Poder comer un pastel de calabaza",
+  "achievetodo.ability.eat_pumpkin_pie.locked_message": "No puedes comer pasteles de calabaza",
+
+  "achievetodo.ability.eat_rabbit.name": "Conejo crudo",
+  "achievetodo.ability.eat_rabbit.description": "Poder comer conejo crudo",
+  "achievetodo.ability.eat_rabbit.locked_message": "No puedes comer conejo crudo",
+
+  "achievetodo.ability.eat_rabbit_stew.name": "Estofado de conejo",
+  "achievetodo.ability.eat_rabbit_stew.description": "Poder comer estofado de conejo",
+  "achievetodo.ability.eat_rabbit_stew.locked_message": "No puedes comer estofado de conejo",
+
+  "achievetodo.ability.eat_rotten_flesh.name": "Carne podrida",
+  "achievetodo.ability.eat_rotten_flesh.description": "Poder comer carne podrida",
+  "achievetodo.ability.eat_rotten_flesh.locked_message": "No puedes comer carne podrida",
+
+  "achievetodo.ability.eat_salmon.name": "Salmón crudo",
+  "achievetodo.ability.eat_salmon.description": "Poder comer salmón crudo",
+  "achievetodo.ability.eat_salmon.locked_message": "No puedes comer salmón crudo",
+
+  "achievetodo.ability.eat_spider_eye.name": "Ojo de araña",
+  "achievetodo.ability.eat_spider_eye.description": "Poder comer un ojo de araña",
+  "achievetodo.ability.eat_spider_eye.locked_message": "No puedes comer ojos de araña",
+
+  "achievetodo.ability.eat_suspicious_stew.name": "Estofado sospechoso",
+  "achievetodo.ability.eat_suspicious_stew.description": "Poder comer estofado sospechoso",
+  "achievetodo.ability.eat_suspicious_stew.locked_message": "No puedes comer estofado sospechoso",
+
+  "achievetodo.ability.eat_sweet_berries.name": "Bayas dulces",
+  "achievetodo.ability.eat_sweet_berries.description": "Poder comer bayas dulces",
+  "achievetodo.ability.eat_sweet_berries.locked_message": "No puedes comer bayas dulces",
+
+  "achievetodo.ability.eat_tropical_fish.name": "Pez tropical",
+  "achievetodo.ability.eat_tropical_fish.description": "Poder comer un pez tropical",
+  "achievetodo.ability.eat_tropical_fish.locked_message": "No puedes comer peces tropicales",
+
+  "achievetodo.ability.trade_with_armorer.name": "Armero",
+  "achievetodo.ability.trade_with_armorer.description": "Poder comerciar con un armero",
+  "achievetodo.ability.trade_with_armorer.locked_message": "No puedes comerciar con armeros",
+
+  "achievetodo.ability.trade_with_butcher.name": "Carnicero",
+  "achievetodo.ability.trade_with_butcher.description": "Poder comerciar con un carnicero",
+  "achievetodo.ability.trade_with_butcher.locked_message": "No puedes comerciar con carniceros",
+
+  "achievetodo.ability.trade_with_cartographer.name": "Cartógrafo",
+  "achievetodo.ability.trade_with_cartographer.description": "Poder comerciar con un cartógrafo",
+  "achievetodo.ability.trade_with_cartographer.locked_message": "No puedes comerciar con cartógrafos",
+
+  "achievetodo.ability.trade_with_cleric.name": "Clérigo",
+  "achievetodo.ability.trade_with_cleric.description": "Poder comerciar con un clérigo",
+  "achievetodo.ability.trade_with_cleric.locked_message": "No puedes comerciar con clérigos",
+
+  "achievetodo.ability.trade_with_farmer.name": "Granjero",
+  "achievetodo.ability.trade_with_farmer.description": "Poder comerciar con un granjero",
+  "achievetodo.ability.trade_with_farmer.locked_message": "No puedes comerciar con granjeros",
+
+  "achievetodo.ability.trade_with_fisherman.name": "Pescador",
+  "achievetodo.ability.trade_with_fisherman.description": "Poder comerciar con un pescador",
+  "achievetodo.ability.trade_with_fisherman.locked_message": "No puedes comerciar con pescadores",
+
+  "achievetodo.ability.trade_with_fletcher.name": "Flechero",
+  "achievetodo.ability.trade_with_fletcher.description": "Poder comerciar con un flechero",
+  "achievetodo.ability.trade_with_fletcher.locked_message": "No puedes comerciar con flecheros",
+
+  "achievetodo.ability.trade_with_leatherworker.name": "Peletero",
+  "achievetodo.ability.trade_with_leatherworker.description": "Poder comerciar con un peletero",
+  "achievetodo.ability.trade_with_leatherworker.locked_message": "No puedes comerciar con peleteros",
+
+  "achievetodo.ability.trade_with_librarian.name": "Bibliotecario",
+  "achievetodo.ability.trade_with_librarian.description": "Poder comerciar con un bibliotecario",
+  "achievetodo.ability.trade_with_librarian.locked_message": "No puedes comerciar con bibliotecarios",
+
+  "achievetodo.ability.trade_with_mason.name": "Albañil",
+  "achievetodo.ability.trade_with_mason.description": "Poder comerciar con un albañil",
+  "achievetodo.ability.trade_with_mason.locked_message": "No puedes comerciar con albañiles",
+
+  "achievetodo.ability.trade_with_shepherd.name": "Pastor",
+  "achievetodo.ability.trade_with_shepherd.description": "Poder comerciar con un pastor",
+  "achievetodo.ability.trade_with_shepherd.locked_message": "No puedes comerciar con pastores",
+
+  "achievetodo.ability.trade_with_toolsmith.name": "Herrero de herramientas",
+  "achievetodo.ability.trade_with_toolsmith.description": "Poder comerciar con un herrero de herramientas",
+  "achievetodo.ability.trade_with_toolsmith.locked_message": "No puedes comerciar con herreros de herramientas",
+
+  "achievetodo.ability.trade_with_weaponsmith.name": "Herrero de armas",
+  "achievetodo.ability.trade_with_weaponsmith.description": "Poder comerciar con un herrero de armas",
+  "achievetodo.ability.trade_with_weaponsmith.locked_message": "No puedes comerciar con herreros de armas",
+
+  "achievetodo.ability.jump.name": "Saltar",
+  "achievetodo.ability.jump.description": "Poder saltar",
+  "achievetodo.ability.jump.locked_message": "No puedes saltar",
+
+  "achievetodo.ability.break_blocks_in_negative_y.name": "Romper bloques bajo cero",
+  "achievetodo.ability.break_blocks_in_negative_y.description": "Poder romper bloques por debajo de la altura cero",
+  "achievetodo.ability.break_blocks_in_negative_y.locked_message": "No puedes romper bloques por debajo de la altura cero",
+
+  "achievetodo.ability.break_blocks.name": "Romper bloques",
+  "achievetodo.ability.break_blocks.description": "Poder romper bloques",
+  "achievetodo.ability.break_blocks.locked_message": "No puedes romper bloques",
+
+  "achievetodo.ability.open_crafting_table.name": "Mesa de crafteo",
+  "achievetodo.ability.open_crafting_table.description": "Poder usar una mesa de crafteo",
+  "achievetodo.ability.open_crafting_table.locked_message": "No puedes usar mesas de crafteo",
+
+  "achievetodo.ability.open_furnace.name": "Horno",
+  "achievetodo.ability.open_furnace.description": "Poder abrir un horno",
+  "achievetodo.ability.open_furnace.locked_message": "No puedes abrir hornos",
+
+  "achievetodo.ability.use_stone_tools.name": "Herramientas de piedra",
+  "achievetodo.ability.use_stone_tools.description": "Poder usar herramientas de piedra",
+  "achievetodo.ability.use_stone_tools.locked_message": "No puedes usar herramientas de piedra",
+
+  "achievetodo.ability.get_into_boat.name": "Subir a un bote",
+  "achievetodo.ability.get_into_boat.description": "Poder subir a un bote",
+  "achievetodo.ability.get_into_boat.locked_message": "No puedes subir a botes",
+
+  "achievetodo.ability.use_shield.name": "Escudo",
+  "achievetodo.ability.use_shield.description": "Poder usar un escudo",
+  "achievetodo.ability.use_shield.locked_message": "No puedes usar escudos",
+
+  "achievetodo.ability.enter_end.name": "El End",
+  "achievetodo.ability.enter_end.description": "Poder entrar en el End",
+  "achievetodo.ability.enter_end.locked_message": "No puedes entrar en el End",
+
+  "achievetodo.ability.teleport_outer_islands.name": "Teletransporte a las islas exteriores",
+  "achievetodo.ability.teleport_outer_islands.description": "Poder teletransportarte a las islas exteriores del End",
+  "achievetodo.ability.teleport_outer_islands.locked_message": "No puedes teletransportarte a las islas exteriores",
+
+  "achievetodo.ability.equip_diamond_armor.name": "Armadura de diamante",
+  "achievetodo.ability.equip_diamond_armor.description": "Poder equiparte armadura de diamante",
+  "achievetodo.ability.equip_diamond_armor.locked_message": "No puedes equiparte armadura de diamante",
+
+  "achievetodo.ability.equip_elytra.name": "Élitros",
+  "achievetodo.ability.equip_elytra.description": "Poder equiparte unos élitros",
+  "achievetodo.ability.equip_elytra.locked_message": "No puedes equiparte élitros",
+
+  "achievetodo.ability.equip_iron_armor.name": "Armadura de hierro",
+  "achievetodo.ability.equip_iron_armor.description": "Poder equiparte armadura de hierro",
+  "achievetodo.ability.equip_iron_armor.locked_message": "No puedes equiparte armadura de hierro",
+
+  "achievetodo.ability.equip_netherite_armor.name": "Armadura de netherita",
+  "achievetodo.ability.equip_netherite_armor.description": "Poder equiparte armadura de netherita",
+  "achievetodo.ability.equip_netherite_armor.locked_message": "No puedes equiparte armadura de netherita",
+
+  "achievetodo.ability.enter_nether.name": "El Nether",
+  "achievetodo.ability.enter_nether.description": "Poder entrar en el Nether",
+  "achievetodo.ability.enter_nether.locked_message": "No puedes entrar en el Nether",
+
+  "achievetodo.ability.open_anvil.name": "Yunque",
+  "achievetodo.ability.open_anvil.description": "Poder usar un yunque",
+  "achievetodo.ability.open_anvil.locked_message": "No puedes usar yunques",
+
+  "achievetodo.ability.open_beacon.name": "Faro",
+  "achievetodo.ability.open_beacon.description": "Poder usar un faro",
+  "achievetodo.ability.open_beacon.locked_message": "No puedes usar faros",
+
+  "achievetodo.ability.open_blast_furnace.name": "Alto horno",
+  "achievetodo.ability.open_blast_furnace.description": "Poder abrir un alto horno",
+  "achievetodo.ability.open_blast_furnace.locked_message": "No puedes abrir altos hornos",
+
+  "achievetodo.ability.shoot_bow.name": "Arco",
+  "achievetodo.ability.shoot_bow.description": "Poder disparar con un arco",
+  "achievetodo.ability.shoot_bow.locked_message": "No puedes usar arcos",
+
+  "achievetodo.ability.open_brewing_stand.name": "Soporte para pociones",
+  "achievetodo.ability.open_brewing_stand.description": "Poder abrir un soporte para pociones",
+  "achievetodo.ability.open_brewing_stand.locked_message": "No puedes abrir soportes para pociones",
+
+  "achievetodo.ability.use_diamond_tools.name": "Herramientas de diamante",
+  "achievetodo.ability.use_diamond_tools.description": "Poder usar herramientas de diamante",
+  "achievetodo.ability.use_diamond_tools.locked_message": "No puedes usar herramientas de diamante",
+
+  "achievetodo.ability.open_enchanting_table.name": "Mesa de encantamientos",
+  "achievetodo.ability.open_enchanting_table.description": "Poder usar una mesa de encantamientos",
+  "achievetodo.ability.open_enchanting_table.locked_message": "No puedes usar mesas de encantamientos",
+
+  "achievetodo.ability.open_ender_chest.name": "Cofre de ender",
+  "achievetodo.ability.open_ender_chest.description": "Poder usar un cofre de ender",
+  "achievetodo.ability.open_ender_chest.locked_message": "No puedes usar cofres de ender",
+
+  "achievetodo.ability.glide_with_fireworks.name": "Volar con cohetes",
+  "achievetodo.ability.glide_with_fireworks.description": "Poder usar cohetes de fuegos artificiales para volar",
+  "achievetodo.ability.glide_with_fireworks.locked_message": "No puedes usar cohetes para volar",
+
+  "achievetodo.ability.use_iron_tools.name": "Herramientas de hierro",
+  "achievetodo.ability.use_iron_tools.description": "Poder usar herramientas de hierro",
+  "achievetodo.ability.use_iron_tools.locked_message": "No puedes usar herramientas de hierro",
+
+  "achievetodo.ability.use_netherite_tools.name": "Herramientas de netherita",
+  "achievetodo.ability.use_netherite_tools.description": "Poder usar herramientas de netherita",
+  "achievetodo.ability.use_netherite_tools.locked_message": "No puedes usar herramientas de netherita",
+
+  "achievetodo.ability.open_shulker_box.name": "Caja de shulker",
+  "achievetodo.ability.open_shulker_box.description": "Poder abrir una caja de shulker",
+  "achievetodo.ability.open_shulker_box.locked_message": "No puedes abrir cajas de shulker",
+
+  "achievetodo.ability.open_smoker.name": "Ahumador",
+  "achievetodo.ability.open_smoker.description": "Poder abrir un ahumador",
+  "achievetodo.ability.open_smoker.locked_message": "No puedes abrir ahumadores",
+
+  "achievetodo.ability.use_water_bucket.name": "Cubo de agua",
+  "achievetodo.ability.use_water_bucket.description": "Poder usar un cubo de agua",
+  "achievetodo.ability.use_water_bucket.locked_message": "No puedes usar cubos de agua",
+
+  "achievetodo.ability.open_door.name": "Abrir puertas",
+  "achievetodo.ability.open_door.description": "Poder abrir una puerta",
+  "achievetodo.ability.open_door.locked_message": "No puedes abrir puertas",
+
+  "achievetodo.ability.sleep.name": "Dormir",
+  "achievetodo.ability.sleep.description": "Poder dormir",
+  "achievetodo.ability.sleep.locked_message": "No puedes dormir",
+
+  "achievetodo.ability.open_inventory.name": "Abrir el inventario",
+  "achievetodo.ability.open_inventory.description": "Poder abrir el inventario",
+  "achievetodo.ability.open_inventory.locked_message": "No puedes abrir el inventario",
+
+  "achievetodo.ability.use_shears.name": "Tijeras",
+  "achievetodo.ability.use_shears.description": "Poder usar unas tijeras",
+  "achievetodo.ability.use_shears.locked_message": "No puedes usar tijeras",
+
+  "achievetodo.ability.shoot_crossbow.name": "Ballesta",
+  "achievetodo.ability.shoot_crossbow.description": "Poder disparar con una ballesta",
+  "achievetodo.ability.shoot_crossbow.locked_message": "No puedes usar ballestas",
+
+  "achievetodo.ability.use_fishing_rod.name": "Caña de pescar",
+  "achievetodo.ability.use_fishing_rod.description": "Poder usar una caña de pescar",
+  "achievetodo.ability.use_fishing_rod.locked_message": "No puedes usar cañas de pescar",
+
+  "achievetodo.ability.use_brush.name": "Pincel",
+  "achievetodo.ability.use_brush.description": "Poder usar un pincel",
+  "achievetodo.ability.use_brush.locked_message": "No puedes usar pinceles",
+
+  "achievetodo.ability.use_spyglass.name": "Catalejo",
+  "achievetodo.ability.use_spyglass.description": "Poder usar un catalejo",
+  "achievetodo.ability.use_spyglass.locked_message": "No puedes usar catalejos",
+
+  "achievetodo.ability.attack_with_trident.name": "Tridente",
+  "achievetodo.ability.attack_with_trident.description": "Poder lanzar un tridente",
+  "achievetodo.ability.attack_with_trident.locked_message": "No puedes lanzar tridentes",
+
+  "achievetodo.ability.throw_ender_pearl.name": "Perla de ender",
+  "achievetodo.ability.throw_ender_pearl.description": "Poder lanzar una perla de ender",
+  "achievetodo.ability.throw_ender_pearl.locked_message": "No puedes lanzar perlas de ender",
+
+  "achievetodo.ability.use_golden_tools.name": "Herramientas de oro",
+  "achievetodo.ability.use_golden_tools.description": "Poder usar herramientas de oro",
+  "achievetodo.ability.use_golden_tools.locked_message": "No puedes usar herramientas de oro",
+
+  "achievetodo.ability.equip_golden_armor.name": "Armadura de oro",
+  "achievetodo.ability.equip_golden_armor.description": "Poder equiparte armadura de oro",
+  "achievetodo.ability.equip_golden_armor.locked_message": "No puedes equiparte armadura de oro",
+
+  "achievetodo.ability.equip_leather_armor.name": "Armadura de cuero",
+  "achievetodo.ability.equip_leather_armor.description": "Poder equiparte armadura de cuero",
+  "achievetodo.ability.equip_leather_armor.locked_message": "No puedes equiparte armadura de cuero",
+
+  "achievetodo.ability.use_wooden_tools.name": "Herramientas de madera",
+  "achievetodo.ability.use_wooden_tools.description": "Poder usar herramientas de madera",
+  "achievetodo.ability.use_wooden_tools.locked_message": "No puedes usar herramientas de madera",
+
+  "achievetodo.ability.equip_chainmail_armor.name": "Cota de malla",
+  "achievetodo.ability.equip_chainmail_armor.description": "Poder equiparte armadura de cota de malla",
+  "achievetodo.ability.equip_chainmail_armor.locked_message": "No puedes equiparte cota de malla",
+
+  "achievetodo.ability.open_chest.name": "Cofre",
+  "achievetodo.ability.open_chest.description": "Poder abrir un cofre",
+  "achievetodo.ability.open_chest.locked_message": "No puedes abrir cofres",
+
+  "achievetodo.ability.open_stonecutter.name": "Cortapiedras",
+  "achievetodo.ability.open_stonecutter.description": "Poder usar un cortapiedras",
+  "achievetodo.ability.open_stonecutter.locked_message": "No puedes usar cortapiedras",
+
+  "achievetodo.ability.open_grindstone.name": "Afiladora",
+  "achievetodo.ability.open_grindstone.description": "Poder usar una afiladora",
+  "achievetodo.ability.open_grindstone.locked_message": "No puedes usar afiladoras",
+
+  "achievetodo.ability.open_loom.name": "Telar",
+  "achievetodo.ability.open_loom.description": "Poder usar un telar",
+  "achievetodo.ability.open_loom.locked_message": "No puedes usar telares",
+
+  "achievetodo.ability.open_cartography_table.name": "Mesa de cartografía",
+  "achievetodo.ability.open_cartography_table.description": "Poder usar una mesa de cartografía",
+  "achievetodo.ability.open_cartography_table.locked_message": "No puedes usar mesas de cartografía",
+
+  "achievetodo.ability.open_smithing_table.name": "Mesa de herrería",
+  "achievetodo.ability.open_smithing_table.description": "Poder usar una mesa de herrería",
+  "achievetodo.ability.open_smithing_table.locked_message": "No puedes usar mesas de herrería",
+
+  "achievetodo.ability.vision.name": "Visión",
+  "achievetodo.ability.vision.description": "Poder ver el mundo",
+  "achievetodo.ability.vision.locked_message": "No puedes ver el mundo",
+
+  "achievetodo.ability.swim.name": "Nadar",
+  "achievetodo.ability.swim.description": "Poder nadar",
+  "achievetodo.ability.swim.locked_message": "No puedes nadar",
+
+  "achievetodo.ability.sneak.name": "Agacharse",
+  "achievetodo.ability.sneak.description": "Poder agacharte",
+  "achievetodo.ability.sneak.locked_message": "No puedes agacharte",
+
+  "achievetodo.ability.sprint.name": "Correr",
+  "achievetodo.ability.sprint.description": "Poder correr",
+  "achievetodo.ability.sprint.locked_message": "No puedes correr",
+
+  "achievetodo.ability.unlock_vault.name": "Bóveda",
+  "achievetodo.ability.unlock_vault.description": "Poder abrir una bóveda",
+  "achievetodo.ability.unlock_vault.locked_message": "No puedes abrir bóvedas",
+
+  "achievetodo.ability.use_campfire.name": "Fogata",
+  "achievetodo.ability.use_campfire.description": "Poder usar una fogata",
+  "achievetodo.ability.use_campfire.locked_message": "No puedes usar fogatas",
+
+  "achievetodo.ability.use_cauldron.name": "Caldero",
+  "achievetodo.ability.use_cauldron.description": "Poder usar un caldero",
+  "achievetodo.ability.use_cauldron.locked_message": "No puedes usar calderos",
+
+  "achievetodo.ability.use_jukebox.name": "Tocadiscos",
+  "achievetodo.ability.use_jukebox.description": "Poder usar un tocadiscos",
+  "achievetodo.ability.use_jukebox.locked_message": "No puedes usar tocadiscos",
+
+  "achievetodo.ability.use_composter.name": "Compostador",
+  "achievetodo.ability.use_composter.description": "Poder usar un compostador",
+  "achievetodo.ability.use_composter.locked_message": "No puedes usar compostadores",
+
+  "achievetodo.ability.place_end_crystal.name": "Cristal del End",
+  "achievetodo.ability.place_end_crystal.description": "Poder colocar un cristal del End",
+  "achievetodo.ability.place_end_crystal.locked_message": "No puedes colocar cristales del End",
+
+  "achievetodo.ability.use_ender_eye.name": "Ojo de ender",
+  "achievetodo.ability.use_ender_eye.description": "Poder lanzar un ojo de ender",
+  "achievetodo.ability.use_ender_eye.locked_message": "No puedes lanzar ojos de ender",
+
+  "achievetodo.ability.charge_respawn_anchor.name": "Nexo de reaparición",
+  "achievetodo.ability.charge_respawn_anchor.description": "Poder cargar un nexo de reaparición",
+  "achievetodo.ability.charge_respawn_anchor.locked_message": "No puedes cargar nexos de reaparición",
+
+  "achievetodo.ability.open_barrel.name": "Barril",
+  "achievetodo.ability.open_barrel.description": "Poder abrir un barril",
+  "achievetodo.ability.open_barrel.locked_message": "No puedes abrir barriles",
+
+  "achievetodo.ability.ignite_tnt.name": "Dinamita",
+  "achievetodo.ability.ignite_tnt.description": "Poder encender dinamita",
+  "achievetodo.ability.ignite_tnt.locked_message": "No puedes encender dinamita",
+
+  "achievetodo.ability.open_trapdoor.name": "Abrir trampillas",
+  "achievetodo.ability.open_trapdoor.description": "Poder abrir una trampilla",
+  "achievetodo.ability.open_trapdoor.locked_message": "No puedes abrir trampillas",
+
+  "achievetodo.ability.open_fence_gate.name": "Abrir puertas de valla",
+  "achievetodo.ability.open_fence_gate.description": "Poder abrir una puerta de valla",
+  "achievetodo.ability.open_fence_gate.locked_message": "No puedes abrir puertas de valla",
+
+  "achievetodo.ability.get_into_minecart.name": "Subir a una vagoneta",
+  "achievetodo.ability.get_into_minecart.description": "Poder subir a una vagoneta",
+  "achievetodo.ability.get_into_minecart.locked_message": "No puedes subir a vagonetas",
+
+  "achievetodo.ability.use_flint_and_steel.name": "Mechero",
+  "achievetodo.ability.use_flint_and_steel.description": "Poder usar un mechero",
+  "achievetodo.ability.use_flint_and_steel.locked_message": "No puedes usar mecheros",
+
+  "achievetodo.ability.put_in_bundle.name": "Saco",
+  "achievetodo.ability.put_in_bundle.description": "Poder meter objetos en un saco",
+  "achievetodo.ability.put_in_bundle.locked_message": "No puedes meter objetos en sacos",
+
+  "achievetodo.ability.throw_egg.name": "Huevo",
+  "achievetodo.ability.throw_egg.description": "Poder lanzar un huevo",
+  "achievetodo.ability.throw_egg.locked_message": "No puedes lanzar huevos",
+
+  "achievetodo.ability.throw_snowball.name": "Bola de nieve",
+  "achievetodo.ability.throw_snowball.description": "Poder lanzar una bola de nieve",
+  "achievetodo.ability.throw_snowball.locked_message": "No puedes lanzar bolas de nieve",
+
+  "achievetodo.ability.throw_wind_charge.name": "Carga de viento",
+  "achievetodo.ability.throw_wind_charge.description": "Poder lanzar una carga de viento",
+  "achievetodo.ability.throw_wind_charge.locked_message": "No puedes lanzar cargas de viento",
+
+  "achievetodo.ability.use_ominous_bottle.name": "Botella ominosa",
+  "achievetodo.ability.use_ominous_bottle.description": "Poder beber una botella ominosa",
+  "achievetodo.ability.use_ominous_bottle.locked_message": "No puedes beber botellas ominosas",
+
+  "achievetodo.ability.equip_turtle_helmet.name": "Caparazón de tortuga",
+  "achievetodo.ability.equip_turtle_helmet.description": "Poder equiparte un caparazón de tortuga",
+  "achievetodo.ability.equip_turtle_helmet.locked_message": "No puedes equiparte caparazones de tortuga",
+
+  "achievetodo.ability.attack_with_mace.name": "Mazo",
+  "achievetodo.ability.attack_with_mace.description": "Poder atacar con un mazo",
+  "achievetodo.ability.attack_with_mace.locked_message": "No puedes atacar con mazos",
+
+  "achievetodo.ability.trade_with_wandering_trader.name": "Vendedor ambulante",
+  "achievetodo.ability.trade_with_wandering_trader.description": "Poder comerciar con un vendedor ambulante",
+  "achievetodo.ability.trade_with_wandering_trader.locked_message": "No puedes comerciar con vendedores ambulantes",
+
+  "achievetodo.ability.interact_inside_desert_pyramid.name": "Templo del desierto",
+  "achievetodo.ability.interact_inside_desert_pyramid.description": "Poder interactuar con objetos dentro de un templo del desierto",
+  "achievetodo.ability.interact_inside_desert_pyramid.locked_message": "No puedes interactuar con objetos dentro de un templo del desierto",
+
+  "achievetodo.ability.interact_inside_desert_well.name": "Pozo del desierto",
+  "achievetodo.ability.interact_inside_desert_well.description": "Poder interactuar con objetos dentro de un pozo del desierto",
+  "achievetodo.ability.interact_inside_desert_well.locked_message": "No puedes interactuar con objetos dentro de un pozo del desierto",
+
+  "achievetodo.ability.interact_inside_jungle_pyramid.name": "Templo de la jungla",
+  "achievetodo.ability.interact_inside_jungle_pyramid.description": "Poder interactuar con objetos dentro de un templo de la jungla",
+  "achievetodo.ability.interact_inside_jungle_pyramid.locked_message": "No puedes interactuar con objetos dentro de un templo de la jungla",
+
+  "achievetodo.ability.interact_inside_pillager_outpost.name": "Puesto de saqueadores",
+  "achievetodo.ability.interact_inside_pillager_outpost.description": "Poder interactuar con objetos dentro de un puesto de saqueadores",
+  "achievetodo.ability.interact_inside_pillager_outpost.locked_message": "No puedes interactuar con objetos dentro de un puesto de saqueadores",
+
+  "achievetodo.ability.interact_inside_igloo.name": "Iglú",
+  "achievetodo.ability.interact_inside_igloo.description": "Poder interactuar con objetos dentro de un iglú",
+  "achievetodo.ability.interact_inside_igloo.locked_message": "No puedes interactuar con objetos dentro de un iglú",
+
+  "achievetodo.ability.interact_inside_swamp_hut.name": "Cabaña de bruja",
+  "achievetodo.ability.interact_inside_swamp_hut.description": "Poder interactuar con objetos dentro de una cabaña de bruja",
+  "achievetodo.ability.interact_inside_swamp_hut.locked_message": "No puedes interactuar con objetos dentro de una cabaña de bruja",
+
+  "achievetodo.ability.interact_inside_mansion.name": "Mansión del bosque",
+  "achievetodo.ability.interact_inside_mansion.description": "Poder interactuar con objetos dentro de una mansión del bosque",
+  "achievetodo.ability.interact_inside_mansion.locked_message": "No puedes interactuar con objetos dentro de una mansión del bosque",
+
+  "achievetodo.ability.interact_inside_village.name": "Aldea",
+  "achievetodo.ability.interact_inside_village.description": "Poder interactuar con objetos dentro de una aldea",
+  "achievetodo.ability.interact_inside_village.locked_message": "No puedes interactuar con objetos dentro de una aldea",
+
+  "achievetodo.ability.interact_inside_ruined_portal.name": "Portal en ruinas",
+  "achievetodo.ability.interact_inside_ruined_portal.description": "Poder interactuar con objetos dentro de un portal en ruinas",
+  "achievetodo.ability.interact_inside_ruined_portal.locked_message": "No puedes interactuar con objetos dentro de un portal en ruinas",
+
+  "achievetodo.ability.interact_inside_buried_treasure.name": "Tesoro enterrado",
+  "achievetodo.ability.interact_inside_buried_treasure.description": "Poder interactuar con objetos de un tesoro enterrado",
+  "achievetodo.ability.interact_inside_buried_treasure.locked_message": "No puedes interactuar con objetos de un tesoro enterrado",
+
+  "achievetodo.ability.interact_inside_shipwreck.name": "Barco naufragado",
+  "achievetodo.ability.interact_inside_shipwreck.description": "Poder interactuar con objetos dentro de un barco naufragado",
+  "achievetodo.ability.interact_inside_shipwreck.locked_message": "No puedes interactuar con objetos dentro de un barco naufragado",
+
+  "achievetodo.ability.interact_inside_ocean_ruin.name": "Ruinas oceánicas",
+  "achievetodo.ability.interact_inside_ocean_ruin.description": "Poder interactuar con objetos dentro de unas ruinas oceánicas",
+  "achievetodo.ability.interact_inside_ocean_ruin.locked_message": "No puedes interactuar con objetos dentro de unas ruinas oceánicas",
+
+  "achievetodo.ability.interact_inside_monument.name": "Monumento oceánico",
+  "achievetodo.ability.interact_inside_monument.description": "Poder interactuar con objetos dentro de un monumento oceánico",
+  "achievetodo.ability.interact_inside_monument.locked_message": "No puedes interactuar con objetos dentro de un monumento oceánico",
+
+  "achievetodo.ability.interact_inside_monster_room.name": "Mazmorra",
+  "achievetodo.ability.interact_inside_monster_room.description": "Poder interactuar con objetos dentro de una mazmorra",
+  "achievetodo.ability.interact_inside_monster_room.locked_message": "No puedes interactuar con objetos dentro de una mazmorra",
+
+  "achievetodo.ability.interact_inside_mineshaft.name": "Mina abandonada",
+  "achievetodo.ability.interact_inside_mineshaft.description": "Poder interactuar con objetos dentro de una mina abandonada",
+  "achievetodo.ability.interact_inside_mineshaft.locked_message": "No puedes interactuar con objetos dentro de una mina abandonada",
+
+  "achievetodo.ability.interact_inside_trail_ruins.name": "Ruinas de senderos",
+  "achievetodo.ability.interact_inside_trail_ruins.description": "Poder interactuar con objetos dentro de unas ruinas de senderos",
+  "achievetodo.ability.interact_inside_trail_ruins.locked_message": "No puedes interactuar con objetos dentro de unas ruinas de senderos",
+
+  "achievetodo.ability.interact_inside_ancient_city.name": "Ciudad antigua",
+  "achievetodo.ability.interact_inside_ancient_city.description": "Poder interactuar con objetos dentro de una ciudad antigua",
+  "achievetodo.ability.interact_inside_ancient_city.locked_message": "No puedes interactuar con objetos dentro de una ciudad antigua",
+
+  "achievetodo.ability.interact_inside_trial_chambers.name": "Cámaras de desafío",
+  "achievetodo.ability.interact_inside_trial_chambers.description": "Poder interactuar con objetos dentro de unas cámaras de desafío",
+  "achievetodo.ability.interact_inside_trial_chambers.locked_message": "No puedes interactuar con objetos dentro de unas cámaras de desafío",
+
+  "achievetodo.ability.interact_inside_stronghold.name": "Fortaleza",
+  "achievetodo.ability.interact_inside_stronghold.description": "Poder interactuar con objetos dentro de una fortaleza",
+  "achievetodo.ability.interact_inside_stronghold.locked_message": "No puedes interactuar con objetos dentro de una fortaleza",
+
+  "achievetodo.ability.interact_inside_fortress.name": "Fortaleza del Nether",
+  "achievetodo.ability.interact_inside_fortress.description": "Poder interactuar con objetos dentro de una fortaleza del Nether",
+  "achievetodo.ability.interact_inside_fortress.locked_message": "No puedes interactuar con objetos dentro de una fortaleza del Nether",
+
+  "achievetodo.ability.interact_inside_bastion_remnant.name": "Vestigios de bastión",
+  "achievetodo.ability.interact_inside_bastion_remnant.description": "Poder interactuar con objetos dentro de unos vestigios de bastión",
+  "achievetodo.ability.interact_inside_bastion_remnant.locked_message": "No puedes interactuar con objetos dentro de unos vestigios de bastión",
+
+  "achievetodo.ability.interact_inside_end_city.name": "Ciudad del End",
+  "achievetodo.ability.interact_inside_end_city.description": "Poder interactuar con objetos dentro de una ciudad del End",
+  "achievetodo.ability.interact_inside_end_city.locked_message": "No puedes interactuar con objetos dentro de una ciudad del End",
+
+  "achievetodo.ability.left_to_unlock": "Progresos que faltan para desbloquearla: %d",
+  "achievetodo.ability.permanently_locked": "Esta habilidad está bloqueada para siempre",
+  "achievetodo.ability.initially_unlocked": "Esta habilidad está desbloqueada desde el principio",
+
+  "achievetodo.ability_unlocked_toast.action": "Acción disponible",
+  "achievetodo.ability_unlocked_toast.item": "Objeto disponible",
+  "achievetodo.ability_unlocked_toast.food": "Comida disponible",
+  "achievetodo.ability_unlocked_toast.tool": "Herramienta disponible",
+  "achievetodo.ability_unlocked_toast.weapon": "Arma disponible",
+  "achievetodo.ability_unlocked_toast.equipment": "Equipamiento disponible",
+  "achievetodo.ability_unlocked_toast.block": "Bloque disponible",
+  "achievetodo.ability_unlocked_toast.trading": "Comercio disponible",
+  "achievetodo.ability_unlocked_toast.portal": "Portal disponible",
+  "achievetodo.ability_unlocked_toast.landmark": "Estructura disponible",
+
+  "achievetodo.tab_unlocked_chat_message": "Pestaña %s%s%s desbloqueada",
+  "achievetodo.ability_unlocked_chat_message": "%s ha desbloqueado %s%s%s"
+}

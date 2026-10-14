@@ -4,7 +4,7 @@ import com.diskree.achievetodo.BuildConfig;
 
 public class Constants {
 
-    public static final int TOTAL_ADVANCEMENTS_COUNT = 1152;
+    public static final int TOTAL_ADVANCEMENTS_COUNT = 1242;
 
     public static class Progression {
         public static final int MIN_ADVANCEMENTS_COUNT = 2;

@@ -148,17 +148,26 @@ public class WorldCreationTab extends GridLayoutTab {
             AchieveToDoClient.translate("world_creation_tab.generation.overworld"),
             worldCreatorExtension::achievetodo$isTerralithEnabled,
             worldCreatorExtension::achievetodo$setTerralithEnabled
-        ).withInfo(AchieveToDoClient.translate("world_creation_tab.generation.overworld.tooltip"));
+        )
+            // BACAP compatibility packs for Terralith, Amplified Nether and Nullscape aren't available for 26.3 yet
+            .withIsActiveCondition(() -> false)
+            .withInfo(AchieveToDoClient.translate("world_creation_tab.generation.unavailable.tooltip"));
         customGenerationSectionBuilder.addSwitch(
             AchieveToDoClient.translate("world_creation_tab.generation.nether"),
             worldCreatorExtension::achievetodo$isAmplifiedNetherEnabled,
             worldCreatorExtension::achievetodo$setAmplifiedNetherEnabled
-        ).withInfo(AchieveToDoClient.translate("world_creation_tab.generation.nether.tooltip"));
+        )
+            // BACAP compatibility packs for Terralith, Amplified Nether and Nullscape aren't available for 26.3 yet
+            .withIsActiveCondition(() -> false)
+            .withInfo(AchieveToDoClient.translate("world_creation_tab.generation.unavailable.tooltip"));
         customGenerationSectionBuilder.addSwitch(
             AchieveToDoClient.translate("world_creation_tab.generation.end"),
             worldCreatorExtension::achievetodo$isNullscapeEnabled,
             worldCreatorExtension::achievetodo$setNullscapeEnabled
-        ).withInfo(AchieveToDoClient.translate("world_creation_tab.generation.end.tooltip"));
+        )
+            // BACAP compatibility packs for Terralith, Amplified Nether and Nullscape aren't available for 26.3 yet
+            .withIsActiveCondition(() -> false)
+            .withInfo(AchieveToDoClient.translate("world_creation_tab.generation.unavailable.tooltip"));
         customGenerationContainer = new GridLayout();
         customGenerationContainer.addChild(customGenerationTitleContainer.getGrid(), 0, 0, layout.newCellSettings());
         customGenerationSection = customGenerationSectionBuilder.build();

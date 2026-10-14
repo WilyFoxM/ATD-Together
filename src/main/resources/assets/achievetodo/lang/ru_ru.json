@@ -25,6 +25,7 @@
   "achievetodo.world_creation_tab.generation.nether.tooltip": "Amplified Nether — мечта любого путешественника по Незеру: удвоенная высота мира и «усиленный» ландшафт. Разве нужно что-то ещё?",
   "achievetodo.world_creation_tab.generation.end": "Энд",
   "achievetodo.world_creation_tab.generation.end.tooltip": "Nullscape — преображает скучный стандартный Энд в инопланетное измерение с невероятно сюрреалистичным рельефом, добавляя несколько новых биомов и при этом сохраняя пустынную атмосферу.",
+  "achievetodo.world_creation_tab.generation.unavailable.tooltip": "Пока недоступно для Minecraft 26.3: нет пакетов совместимости BACAP для этой версии.",
 
   "achievetodo.downloader.download": "Загрузить",
   "achievetodo.downloader.download.tooltip": "Файл будет загружен через ваш браузер.",

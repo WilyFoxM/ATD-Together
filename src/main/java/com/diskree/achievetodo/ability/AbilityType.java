@@ -302,10 +302,9 @@ public enum AbilityType {
             return block.asItem();
         }
         if (foodComponent != null) {
-            return BuiltInRegistries.ITEM.stream()
-                .filter(item -> item.components().get(DataComponents.FOOD) == foodComponent)
-                .findFirst()
-                .orElseThrow();
+            // Item components aren't bound yet during data generation, so the food item is resolved by ability name
+            String foodItemName = this == EAT_HONEY ? "honey_bottle" : getName().substring("eat_".length());
+            return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(foodItemName));
         }
         if (toolMaterial != null) {
             return EquipmentMaterials.getToolIcon(toolMaterial);

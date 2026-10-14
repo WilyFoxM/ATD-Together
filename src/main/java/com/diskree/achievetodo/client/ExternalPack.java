@@ -15,18 +15,18 @@ public enum ExternalPack {
         "BlazeandCave's Advancements Pack (BACAP)",
         ChatFormatting.AQUA,
         "https://modrinth.com/datapack/blazeandcaves-advancements-pack",
-        "https://cdn.modrinth.com/data/VoVJ47kN/versions/i8N5hYLH/BlazeandCave%27s%20Advancements%20Pack%201.18.1.zip",
+        "https://cdn.modrinth.com/data/VoVJ47kN/versions/YPEkY5bZ/BlazeandCave%27s%20Advancements%20Pack%201.21.1.zip",
         null,
-        "45b8bb0076bbf5b92fde7dc9590c6686937abbc0",
+        "18bb8fc57e606a1ad41b3f326c6f211e83d4fd2b",
         true
     ),
     BACAP_HARDCORE(
         "BACAP (Hardcore version)",
         ChatFormatting.RED,
         "https://modrinth.com/datapack/blazeandcaves-advancements-pack-hardcore-version",
-        "https://cdn.modrinth.com/data/QEv1xmKi/versions/uRKM9Bou/BlazeandCave%27s%20Advancements%20Pack%20Hardcore.zip",
+        "https://cdn.modrinth.com/data/QEv1xmKi/versions/ZHHHw5wF/BlazeandCave%27s%20Advancements%20Pack%20Hardcore.zip",
         null,
-        "ec5203496a822e6145562cd81e781ca0eea2c968",
+        "9c20e14bbef224d2cc4ce63c8d24de1abc7a2475",
         true
     ),
     BACAP_TERRALITH(
@@ -60,27 +60,27 @@ public enum ExternalPack {
         "Terralith",
         ChatFormatting.GREEN,
         "https://www.planetminecraft.com/data-pack/terralith-overworld-evolved-100-biomes-caves-and-more/",
-        "https://cdn.modrinth.com/data/8oi3bsk5/versions/PcYlKx8w/Terralith_1.21_v2.5.7.zip",
+        "https://cdn.modrinth.com/data/8oi3bsk5/versions/fqnsIp6d/Terralith_v2.6.5%2B26.3.zip",
         null,
-        "9645d4c557e8419154cc5775c5fe3ba9e82bfb8f",
+        "f177f61facf8c43705debe1e1508792dcf4d5323",
         true
     ),
     AMPLIFIED_NETHER(
         "Amplified Nether",
         ChatFormatting.DARK_RED,
         "https://www.planetminecraft.com/data-pack/amplified-nether-1-18/",
-        "https://cdn.modrinth.com/data/wXiGiyGX/versions/jfHNaJaE/Amplified_Nether_1.21_v1.2.7.zip",
+        "https://cdn.modrinth.com/data/wXiGiyGX/versions/sKKMLxcI/Amplified_Nether_v1.3.0%2B26.3.zip",
         null,
-        "473ddf1042ae7d4c19eff01944d0b9da0f11c831",
+        "c1252e0b65462f80f33baa8d2bc4e11eade19699",
         true
     ),
     NULLSCAPE(
         "Nullscape",
         ChatFormatting.DARK_PURPLE,
         "https://www.planetminecraft.com/data-pack/nullscape/",
-        "https://cdn.modrinth.com/data/LPjGiSO4/versions/J4B2BaWk/Nullscape_1.21_v1.2.10.zip",
+        "https://cdn.modrinth.com/data/LPjGiSO4/versions/BJjbILcf/Nullscape_v2.0.1%2B26.3.zip",
         null,
-        "0a55bff36ab26b13963213ed1482d1b8b84ab568",
+        "d759ee004b6d6e633bc849eee0ea2a929de8eabc",
         true
     );
 

@@ -2,6 +2,7 @@ import os
 import json
 import shutil
 import argparse
+import re
 
 def split_identifier(identifier):
     namespace, path = identifier.split(":")
@@ -21,6 +22,17 @@ def find_first_matching_line(lines, substring):
             return stripped_line[stripped_line.index(substring):].strip()
     return None
 
+def find_msg_function(lines):
+    msg_function = find_first_matching_line(lines, "bacap_rewards:msg")
+    if msg_function:
+        return msg_function
+    # BACAP 1.21+ dispatches rewards through a macro: advancement_made_macro {..., reward_id:"tab/name", ...}
+    for line in lines:
+        match = re.search(r'advancement_made_macro\s*\{[^}]*reward_id:"([^"]+)"', line)
+        if match:
+            return "bacap_rewards:msg/" + match.group(1)
+    return None
+
 def extract_translate_values(json_content):
     translations = []
     if isinstance(json_content, dict):
@@ -37,9 +49,9 @@ def extract_translate_values(json_content):
 parser = argparse.ArgumentParser(description="Process JSON files in the specified folder.")
 parser.add_argument("bacap_path", help="Path to the BACAP folder.")
 parser.add_argument("bacap_hardcore_path", help="Path to the BACAP Hardcore folder.")
-parser.add_argument("bacap_terralith_path", help="Path to the BACAP Terralith folder.")
-parser.add_argument("bacap_amplified_nether_path", help="Path to the BACAP Amplified Nether folder.")
-parser.add_argument("bacap_nullscape_path", help="Path to the BACAP Nullscape folder.")
+parser.add_argument("bacap_terralith_path", nargs="?", help="Path to the BACAP Terralith folder.")
+parser.add_argument("bacap_amplified_nether_path", nargs="?", help="Path to the BACAP Amplified Nether folder.")
+parser.add_argument("bacap_nullscape_path", nargs="?", help="Path to the BACAP Nullscape folder.")
 args = parser.parse_args()
 
 bacap_path = args.bacap_path
@@ -52,11 +64,11 @@ if not os.path.exists(bacap_path):
     raise FileNotFoundError(f"Path '{bacap_path}' does not exist.")
 if not os.path.exists(bacap_hardcore_path):
     raise FileNotFoundError(f"Path '{bacap_hardcore_path}' does not exist.")
-if not os.path.exists(bacap_terralith_path):
+if bacap_terralith_path and not os.path.exists(bacap_terralith_path):
     raise FileNotFoundError(f"Path '{bacap_terralith_path}' does not exist.")
-if not os.path.exists(bacap_amplified_nether_path):
+if bacap_amplified_nether_path and not os.path.exists(bacap_amplified_nether_path):
     raise FileNotFoundError(f"Path '{bacap_amplified_nether_path}' does not exist.")
-if not os.path.exists(bacap_nullscape_path):
+if bacap_nullscape_path and not os.path.exists(bacap_nullscape_path):
     raise FileNotFoundError(f"Path '{bacap_nullscape_path}' does not exist.")
 
 bacap_override_msg_path = "src/main/resources/resourcepacks/bacap_override/data/bacap_rewards/function/msg"
@@ -65,19 +77,26 @@ bacap_terralith_override_msg_path = "src/main/resources/resourcepacks/bacap_terr
 bacap_amplified_nether_override_msg_path = "src/main/resources/resourcepacks/bacap_amplified_nether_override/data/bacap_rewards/function/msg"
 bacap_nullscape_override_msg_path = "src/main/resources/resourcepacks/bacap_nullscape_override/data/bacap_rewards/function/msg"
 
+# Tab roots use AchieveToDo's own "tab unlocked" message instead of BACAP's one
+preserved_root_msgs = {}
 if os.path.exists(bacap_override_msg_path):
+    for tab in os.listdir(bacap_override_msg_path):
+        root_msg_path = os.path.join(bacap_override_msg_path, tab, "root.mcfunction")
+        if os.path.exists(root_msg_path):
+            with open(root_msg_path, 'r', encoding='utf-8') as file:
+                preserved_root_msgs[root_msg_path] = file.read()
     shutil.rmtree(bacap_override_msg_path)
 
 if os.path.exists(bacap_hardcore_override_msg_path):
     shutil.rmtree(bacap_hardcore_override_msg_path)
 
-if os.path.exists(bacap_terralith_override_msg_path):
+if bacap_terralith_path and os.path.exists(bacap_terralith_override_msg_path):
     shutil.rmtree(bacap_terralith_override_msg_path)
 
-if os.path.exists(bacap_amplified_nether_override_msg_path):
+if bacap_amplified_nether_path and os.path.exists(bacap_amplified_nether_override_msg_path):
     shutil.rmtree(bacap_amplified_nether_override_msg_path)
 
-if os.path.exists(bacap_nullscape_override_msg_path):
+if bacap_nullscape_path and os.path.exists(bacap_nullscape_override_msg_path):
     shutil.rmtree(bacap_nullscape_override_msg_path)
 
 for root, _, files in os.walk(bacap_path):
@@ -93,7 +112,7 @@ for root, _, files in os.walk(bacap_path):
                     if not os.path.exists(rewards_path):
                         continue
 
-                    msg_function = find_first_matching_line(read_file_lines(rewards_path), "bacap_rewards:msg")
+                    msg_function = find_msg_function(read_file_lines(rewards_path))
                     if msg_function:
                         msg_namespace, msg_tab, msg_advancement = split_identifier(msg_function)
                         bacap_msg_path = os.path.join(bacap_path, f"data/{msg_namespace}/function/msg/{msg_tab}/{msg_advancement}.mcfunction")
@@ -104,9 +123,9 @@ for root, _, files in os.walk(bacap_path):
                         advancement_namespace = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(json_file))))
                         advancement_tab = os.path.basename(os.path.dirname(json_file))
                         advancement_name = os.path.splitext(os.path.basename(json_file))[0]
-                        injection = f'"clickEvent":{{"action":"run_command","value":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
+                        injection = f'"click_event":{{"action":"run_command","command":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
                         with open(bacap_msg_path, 'r', encoding='utf-8') as file:
-                            overridden_msg = file.read().replace('"hoverEvent"', f'{injection}"hoverEvent"')
+                            overridden_msg = file.read().replace('"hover_event"', f'{injection}"hover_event"')
 
                         override_msg_function_path = os.path.join(bacap_override_msg_path, f"{msg_tab}/{msg_advancement}.mcfunction")
                         os.makedirs(os.path.dirname(override_msg_function_path), exist_ok=True)
@@ -145,7 +164,7 @@ for root, _, files in os.walk(bacap_hardcore_path):
                         if not os.path.exists(rewards_path):
                             continue
 
-                        msg_function = find_first_matching_line(read_file_lines(rewards_path), "bacap_rewards:msg")
+                        msg_function = find_msg_function(read_file_lines(rewards_path))
                         if msg_function:
                             _, msg_tab, msg_advancement = split_identifier(msg_function)
                             msg_path = os.path.join(bacap_override_msg_path, f"{msg_tab}/{msg_advancement}.mcfunction")
@@ -161,7 +180,7 @@ for root, _, files in os.walk(bacap_hardcore_path):
                             with open(override_msg_function_path, 'w', encoding='utf-8') as file:
                                 file.write(hardcore_msg)
 
-for root, _, files in os.walk(bacap_terralith_path):
+for root, _, files in os.walk(bacap_terralith_path or ''):
     for file in files:
         if file.endswith('.json'):
             json_file = os.path.join(root, file)
@@ -174,7 +193,7 @@ for root, _, files in os.walk(bacap_terralith_path):
                     if not os.path.exists(rewards_path):
                         continue
 
-                    msg_function = find_first_matching_line(read_file_lines(rewards_path), "bacap_rewards:msg")
+                    msg_function = find_msg_function(read_file_lines(rewards_path))
                     if msg_function:
                         msg_namespace, msg_tab, msg_advancement = split_identifier(msg_function)
                         bacap_msg_path = os.path.join(bacap_terralith_path, f"data/{msg_namespace}/function/msg/{msg_tab}/{msg_advancement}.mcfunction")
@@ -185,16 +204,16 @@ for root, _, files in os.walk(bacap_terralith_path):
                         advancement_namespace = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(json_file))))
                         advancement_tab = os.path.basename(os.path.dirname(json_file))
                         advancement_name = os.path.splitext(os.path.basename(json_file))[0]
-                        injection = f'"clickEvent":{{"action":"run_command","value":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
+                        injection = f'"click_event":{{"action":"run_command","command":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
                         with open(bacap_msg_path, 'r', encoding='utf-8') as file:
-                            overridden_msg = file.read().replace('"hoverEvent"', f'{injection}"hoverEvent"')
+                            overridden_msg = file.read().replace('"hover_event"', f'{injection}"hover_event"')
 
                         override_msg_function_path = os.path.join(bacap_terralith_override_msg_path, f"{msg_tab}/{msg_advancement}.mcfunction")
                         os.makedirs(os.path.dirname(override_msg_function_path), exist_ok=True)
                         with open(override_msg_function_path, 'w', encoding='utf-8') as file:
                             file.write(overridden_msg)
 
-for root, _, files in os.walk(bacap_amplified_nether_path):
+for root, _, files in os.walk(bacap_amplified_nether_path or ''):
     for file in files:
         if file.endswith('.json'):
             json_file = os.path.join(root, file)
@@ -207,7 +226,7 @@ for root, _, files in os.walk(bacap_amplified_nether_path):
                     if not os.path.exists(rewards_path):
                         continue
 
-                    msg_function = find_first_matching_line(read_file_lines(rewards_path), "bacap_rewards:msg")
+                    msg_function = find_msg_function(read_file_lines(rewards_path))
                     if msg_function:
                         msg_namespace, msg_tab, msg_advancement = split_identifier(msg_function)
                         bacap_msg_path = os.path.join(bacap_amplified_nether_path, f"data/bc_rewards/function/msg/{msg_tab}/{msg_advancement}.mcfunction")
@@ -218,16 +237,16 @@ for root, _, files in os.walk(bacap_amplified_nether_path):
                         advancement_namespace = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(json_file))))
                         advancement_tab = os.path.basename(os.path.dirname(json_file))
                         advancement_name = os.path.splitext(os.path.basename(json_file))[0]
-                        injection = f'"clickEvent":{{"action":"run_command","value":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
+                        injection = f'"click_event":{{"action":"run_command","command":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
                         with open(bacap_msg_path, 'r', encoding='utf-8') as file:
-                            overridden_msg = file.read().replace('"hoverEvent"', f'{injection}"hoverEvent"')
+                            overridden_msg = file.read().replace('"hover_event"', f'{injection}"hover_event"')
 
                         override_msg_function_path = os.path.join(bacap_amplified_nether_override_msg_path, f"{msg_tab}/{msg_advancement}.mcfunction")
                         os.makedirs(os.path.dirname(override_msg_function_path), exist_ok=True)
                         with open(override_msg_function_path, 'w', encoding='utf-8') as file:
                             file.write(overridden_msg)
 
-for root, _, files in os.walk(bacap_nullscape_path):
+for root, _, files in os.walk(bacap_nullscape_path or ''):
     for file in files:
         if file.endswith('.json'):
             json_file = os.path.join(root, file)
@@ -240,7 +259,7 @@ for root, _, files in os.walk(bacap_nullscape_path):
                     if not os.path.exists(rewards_path):
                         continue
 
-                    msg_function = find_first_matching_line(read_file_lines(rewards_path), "bacap_rewards:msg")
+                    msg_function = find_msg_function(read_file_lines(rewards_path))
                     if msg_function:
                         msg_namespace, msg_tab, msg_advancement = split_identifier(msg_function)
                         bacap_msg_path = os.path.join(bacap_nullscape_path, f"data/{msg_namespace}/function/msg/{msg_tab}/{msg_advancement}.mcfunction")
@@ -250,11 +269,16 @@ for root, _, files in os.walk(bacap_nullscape_path):
                         advancement_namespace = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(json_file))))
                         advancement_tab = os.path.basename(os.path.dirname(json_file))
                         advancement_name = os.path.splitext(os.path.basename(json_file))[0]
-                        injection = f'"clickEvent":{{"action":"run_command","value":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
+                        injection = f'"click_event":{{"action":"run_command","command":"/advancementssearch highlight {advancement_namespace}:{advancement_tab}/{advancement_name} obtained_status"}},'
                         with open(bacap_msg_path, 'r', encoding='utf-8') as file:
-                            overridden_msg = file.read().replace('"hoverEvent"', f'{injection}"hoverEvent"')
+                            overridden_msg = file.read().replace('"hover_event"', f'{injection}"hover_event"')
 
                         override_msg_function_path = os.path.join(bacap_nullscape_override_msg_path, f"{msg_tab}/{msg_advancement}.mcfunction")
                         os.makedirs(os.path.dirname(override_msg_function_path), exist_ok=True)
                         with open(override_msg_function_path, 'w', encoding='utf-8') as file:
                             file.write(overridden_msg)
+
+for root_msg_path, contents in preserved_root_msgs.items():
+    os.makedirs(os.path.dirname(root_msg_path), exist_ok=True)
+    with open(root_msg_path, 'w', encoding='utf-8') as file:
+        file.write(contents)

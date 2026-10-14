@@ -52,7 +52,11 @@ public enum TrackedNearbyEntitiesType {
         EntityTypes.SKELETON_HORSE,
         EntityTypes.ARMADILLO,
         EntityTypes.TADPOLE,
-        EntityTypes.HOGLIN
+        EntityTypes.HOGLIN,
+        EntityTypes.NAUTILUS,
+        EntityTypes.ZOMBIE_NAUTILUS,
+        EntityTypes.ZOMBIE_HORSE,
+        EntityTypes.CAMEL_HUSK
     ),
     FAMILY_REUNION(
         "blazeandcave:monsters/family_reunion",
@@ -70,6 +74,7 @@ public enum TrackedNearbyEntitiesType {
         false,
         EntityTypes.SKELETON_HORSE,
         EntityTypes.WITHER,
+        EntityTypes.PARCHED,
         EntityTypes.STRAY,
         EntityTypes.BOGGED,
         EntityTypes.WITHER_SKELETON,
