@@ -17,7 +17,7 @@ public class PandaEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Panda;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/panda/Panda;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
             shift = At.Shift.BEFORE,
             ordinal = 0
         ),
@@ -34,7 +34,7 @@ public class PandaEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Panda;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/panda/Panda;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
             shift = At.Shift.BEFORE,
             ordinal = 1
         ),
@@ -51,7 +51,7 @@ public class PandaEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Panda;tryToSit()V",
+            target = "Lnet/minecraft/world/entity/animal/panda/Panda;tryToSit()V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

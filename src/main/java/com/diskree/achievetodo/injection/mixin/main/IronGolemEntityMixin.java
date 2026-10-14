@@ -18,7 +18,7 @@ public class IronGolemEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/IronGolem;heal(F)V",
+            target = "Lnet/minecraft/world/entity/animal/golem/IronGolem;heal(F)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

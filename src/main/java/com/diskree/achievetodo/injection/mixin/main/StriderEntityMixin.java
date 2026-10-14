@@ -16,8 +16,8 @@ public class StriderEntityMixin {
     @Inject(
         method = "mobInteract",
         at = @At(
-            value = "FIELD",
-            target = "Lnet/minecraft/world/level/Level;isClientSide:Z",
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;isClientSide()Z",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

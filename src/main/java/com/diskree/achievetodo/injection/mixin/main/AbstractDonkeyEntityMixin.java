@@ -17,7 +17,7 @@ public class AbstractDonkeyEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractChestedHorse;makeMad()V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractChestedHorse;makeMad()V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -33,7 +33,7 @@ public class AbstractDonkeyEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractChestedHorse;equipChest(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractChestedHorse;equipChest(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

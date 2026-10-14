@@ -19,11 +19,10 @@ import net.minecraft.advancements.CriterionProgress;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -85,12 +84,11 @@ public class AdvancementWidgetMixin {
         method = "<init>",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;",
+            target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;",
             shift = At.Shift.BEFORE
         )
     )
     private void findAbility(
-        AdvancementTab tab,
         Minecraft minecraft,
         @NotNull AdvancementNode advancement,
         DisplayInfo display,
@@ -113,11 +111,15 @@ public class AdvancementWidgetMixin {
         method = "<init>",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/network/chat/Component;copy()Lnet/minecraft/network/chat/MutableComponent;"
+            target = "Lnet/minecraft/network/chat/ComponentUtils;mergeStyles(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Component;"
         )
     )
-    private MutableComponent appendSpecialFlagInfoToDescription(Component text, @NotNull Operation<MutableComponent> original) {
-        MutableComponent originalText = original.call(text);
+    private Component appendSpecialFlagInfoToDescription(
+        Component text,
+        Style style,
+        @NotNull Operation<Component> original
+    ) {
+        Component originalText = original.call(text, style);
         if (abilityType != null) {
             int requiredCount = AchieveToDoClient.getRequiredAdvancementsCount(abilityType);
             boolean isInitiallyUnlocked = requiredCount == Constants.Progression.INITIALLY_UNLOCKED_FLAG;
@@ -127,7 +129,7 @@ public class AdvancementWidgetMixin {
                     .translate(isInitiallyUnlocked ? "ability.initially_unlocked" : "ability.permanently_locked")
                     .withStyle(ChatFormatting.ITALIC)
                     .withStyle(isInitiallyUnlocked ? ChatFormatting.GRAY : ChatFormatting.RED);
-                originalText = originalText
+                originalText = originalText.copy()
                     .append(CommonComponents.NEW_LINE)
                     .append(CommonComponents.NEW_LINE)
                     .append(specialFlagInfo);
@@ -182,10 +184,10 @@ public class AdvancementWidgetMixin {
     }
 
     @ModifyArg(
-        method = "draw",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/gui/GuiGraphicsExtractor;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIII)V"
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"
         ),
         index = 1
     )
@@ -194,10 +196,10 @@ public class AdvancementWidgetMixin {
     }
 
     @WrapOperation(
-        method = "draw",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/gui/GuiGraphicsExtractor;renderFakeItem(Lnet/minecraft/world/item/ItemStack;II)V"
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fakeItem(Lnet/minecraft/world/item/ItemStack;II)V"
         )
     )
     private void hideAdvancementIconForMystifiedAbility(

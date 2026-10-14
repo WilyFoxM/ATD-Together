@@ -2,31 +2,27 @@ package com.diskree.achievetodo.injection.mixin.client;
 
 import com.diskree.achievetodo.client.ExternalPack;
 import com.diskree.achievetodo.client.InternalPack;
+import net.minecraft.client.gui.screens.packs.PackSelectionModel;
+import net.minecraft.client.gui.screens.packs.TransferableSelectionList;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-import java.util.function.Consumer;
 import java.util.stream.Stream;
-import net.minecraft.client.gui.screens.packs.PackSelectionModel;
-import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 
-@Mixin(PackSelectionScreen.class)
-public class PackScreenMixin {
+@Mixin(TransferableSelectionList.class)
+public class TransferableSelectionListMixin {
 
-    @Redirect(
+    @ModifyVariable(
         method = "updateList",
-        at = @At(
-            value = "INVOKE",
-            target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V"
-        )
+        at = @At("HEAD"),
+        argsOnly = true
     )
-    public void hideExternalAndInternalPacks(
-        @NotNull Stream<PackSelectionModel.Entry> packs,
-        Consumer<PackSelectionModel.Entry> consumer
+    public Stream<PackSelectionModel.Entry> hideExternalAndInternalPacks(
+        @NotNull Stream<PackSelectionModel.Entry> packs
     ) {
-        packs.filter(pack -> {
+        return packs.filter(pack -> {
             String name = pack.getId();
             for (ExternalPack externalPack : ExternalPack.values()) {
                 if (name.equals(externalPack.getDatapackName())) {
@@ -39,6 +35,6 @@ public class PackScreenMixin {
                 }
             }
             return true;
-        }).forEach(consumer);
+        });
     }
 }

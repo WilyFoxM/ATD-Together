@@ -2,6 +2,7 @@ package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.AchieveToDoMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -21,19 +22,21 @@ public interface WaterloggableMixin {
         method = "pickupBlock",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/level/LevelAccessor;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z",
+            target = "Lnet/minecraft/world/level/LevelAccessor;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
     )
     default void lockDrainFluid(
-        @Nullable Player player,
+        @Nullable LivingEntity entity,
         LevelAccessor worldAccess,
         BlockPos pos,
         BlockState state,
         CallbackInfoReturnable<ItemStack> cir
     ) {
-        if (worldAccess instanceof Level world && AchieveToDoMod.isTargetInLockedLandmark(player, world, pos)) {
+        if (worldAccess instanceof Level world &&
+            AchieveToDoMod.isTargetInLockedLandmark(entity instanceof Player player ? player : null, world, pos)
+        ) {
             cir.setReturnValue(ItemStack.EMPTY);
         }
     }

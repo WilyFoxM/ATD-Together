@@ -4,17 +4,20 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
-import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AdvancementToast.class)
 public class AdvancementToastMixin {
@@ -41,10 +44,10 @@ public class AdvancementToastMixin {
     }
 
     @ModifyArg(
-        method = "render",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIII)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
             ordinal = 0
         ),
         index = 1
@@ -54,10 +57,10 @@ public class AdvancementToastMixin {
     }
 
     @ModifyArg(
-        method = "render",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)I"
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V"
         ),
         index = 1
     )
@@ -66,7 +69,7 @@ public class AdvancementToastMixin {
     }
 
     @ModifyVariable(
-        method = "render",
+        method = "extractRenderState",
         at = @At(value = "STORE"),
         ordinal = 0
     )
@@ -75,39 +78,30 @@ public class AdvancementToastMixin {
     }
 
     @ModifyArg(
-        method = "render",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)I",
-            ordinal = 0
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V"
         ),
         index = 4
     )
     private int setCustomSubtitleColorForAbilityUnlockedNotification(int original) {
-        return abilityType != null ? ABILITY_UNLOCKED_NOTIFICATION_SUBTITLE_COLOR : original;
-    }
-
-    @ModifyConstant(
-        method = "render",
-        constant = @Constant(intValue = 16777215)
-    )
-    private int setCustomTwoLineSubtitleColorForAbilityUnlockedNotification(int original) {
-        return abilityType != null ? ABILITY_UNLOCKED_NOTIFICATION_SUBTITLE_COLOR : original;
+        return abilityType != null
+            ? ARGB.color(ARGB.alpha(original), ABILITY_UNLOCKED_NOTIFICATION_SUBTITLE_COLOR)
+            : original;
     }
 
     @Inject(
-        method = "update",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/advancements/DisplayInfo;getType()Lnet/minecraft/advancements/AdvancementType;",
-            ordinal = 0
-        )
+        method = "getSoundEvent",
+        at = @At("HEAD"),
+        cancellable = true
     )
-    private void playAbilityUnlockedSound(ToastManager manager, long time, CallbackInfo ci) {
+    private void playAbilityUnlockedSound(CallbackInfoReturnable<SoundEvent> cir) {
         if (abilityType != null) {
-            manager.getMinecraft().getSoundManager().play(
+            Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 0.8f, 0.2f)
             );
+            cir.setReturnValue(null);
         }
     }
 }

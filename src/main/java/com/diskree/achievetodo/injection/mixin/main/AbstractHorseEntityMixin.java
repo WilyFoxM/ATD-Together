@@ -18,7 +18,7 @@ public class AbstractHorseEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;openCustomInventoryScreen(Lnet/minecraft/world/entity/player/Player;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;openCustomInventoryScreen(Lnet/minecraft/world/entity/player/Player;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -34,7 +34,7 @@ public class AbstractHorseEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;equipBodyArmor(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;equipBodyArmor(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -50,7 +50,7 @@ public class AbstractHorseEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;doPlayerRide(Lnet/minecraft/world/entity/player/Player;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;doPlayerRide(Lnet/minecraft/world/entity/player/Player;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -66,7 +66,7 @@ public class AbstractHorseEntityMixin {
         method = "handleEating",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;setInLove(Lnet/minecraft/world/entity/player/Player;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;setInLove(Lnet/minecraft/world/entity/player/Player;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -82,7 +82,7 @@ public class AbstractHorseEntityMixin {
         method = "handleEating",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;heal(F)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;heal(F)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -114,7 +114,7 @@ public class AbstractHorseEntityMixin {
         method = "handleEating",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/AbstractHorse;modifyTemper(I)I",
+            target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;modifyTemper(I)I",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

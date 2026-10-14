@@ -4,6 +4,7 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +23,7 @@ public class FurnaceMinecartEntityMixin {
         ),
         cancellable = true
     )
-    public void lockFurnaceMinecart(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void lockFurnaceMinecart(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         MinecartFurnace furnaceMinecartEntity = (MinecartFurnace) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, furnaceMinecartEntity)) {
             cir.setReturnValue(InteractionResult.FAIL);

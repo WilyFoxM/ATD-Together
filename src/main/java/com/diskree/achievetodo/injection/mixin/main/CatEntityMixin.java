@@ -17,7 +17,7 @@ public class CatEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Cat;level()Lnet/minecraft/world/level/Level;",
+            target = "Lnet/minecraft/world/entity/animal/feline/Cat;level()Lnet/minecraft/world/level/Level;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -33,7 +33,7 @@ public class CatEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Cat;setOrderedToSit(Z)V",
+            target = "Lnet/minecraft/world/entity/animal/feline/Cat;setOrderedToSit(Z)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

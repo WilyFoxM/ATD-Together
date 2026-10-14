@@ -1,7 +1,6 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.AchieveToDoMod;
-import com.diskree.achievetodo.ability.AbilityType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -18,7 +17,7 @@ public class WolfEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Wolf;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;feed(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;FF)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -34,7 +33,7 @@ public class WolfEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Wolf;setCollarColor(Lnet/minecraft/world/item/DyeColor;)V",
+            target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;setCollarColor(Lnet/minecraft/world/item/DyeColor;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -50,33 +49,14 @@ public class WolfEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Wolf;setBodyArmorItem(Lnet/minecraft/world/item/ItemStack;)V",
-            shift = At.Shift.BEFORE,
-            ordinal = 0
+            target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;setItemSlotAndDropWhenKilled(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/item/ItemStack;)V",
+            shift = At.Shift.BEFORE
         ),
         cancellable = true
     )
     public void lockInteract3(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         Wolf wolfEntity = (Wolf) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, wolfEntity)) {
-            cir.setReturnValue(InteractionResult.SUCCESS);
-        }
-    }
-
-    @Inject(
-        method = "mobInteract",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;hurtAndBreak(ILnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;)V",
-            shift = At.Shift.BEFORE
-        ),
-        cancellable = true
-    )
-    public void lockInteract4(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        Wolf wolfEntity = (Wolf) (Object) this;
-        if (AchieveToDoMod.isTargetInLockedLandmark(player, wolfEntity) ||
-            AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_SHEARS)
-        ) {
             cir.setReturnValue(InteractionResult.SUCCESS);
         }
     }
@@ -101,7 +81,7 @@ public class WolfEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Wolf;setOrderedToSit(Z)V",
+            target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;setOrderedToSit(Z)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

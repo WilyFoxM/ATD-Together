@@ -18,7 +18,7 @@ public class SnowGolemEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/SnowGolem;level()Lnet/minecraft/world/level/Level;",
+            target = "Lnet/minecraft/world/entity/animal/golem/SnowGolem;level()Lnet/minecraft/world/level/Level;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

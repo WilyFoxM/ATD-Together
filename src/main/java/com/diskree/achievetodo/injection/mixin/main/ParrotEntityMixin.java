@@ -17,7 +17,7 @@ public class ParrotEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/Parrot;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
+            target = "Lnet/minecraft/world/entity/animal/parrot/Parrot;usePlayerItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -32,8 +32,8 @@ public class ParrotEntityMixin {
     @Inject(
         method = "mobInteract",
         at = @At(
-            value = "FIELD",
-            target = "Lnet/minecraft/world/level/Level;isClientSide:Z",
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;isClientSide()Z",
             shift = At.Shift.BEFORE,
             ordinal = 1
         ),

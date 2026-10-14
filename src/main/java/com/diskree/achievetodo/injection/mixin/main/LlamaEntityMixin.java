@@ -16,7 +16,7 @@ public class LlamaEntityMixin {
         method = "handleEating",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/Llama;setInLove(Lnet/minecraft/world/entity/player/Player;)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/Llama;setInLove(Lnet/minecraft/world/entity/player/Player;)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -32,7 +32,7 @@ public class LlamaEntityMixin {
         method = "handleEating",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/Llama;heal(F)V",
+            target = "Lnet/minecraft/world/entity/animal/equine/Llama;heal(F)V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
@@ -63,8 +63,8 @@ public class LlamaEntityMixin {
     @Inject(
         method = "handleEating",
         at = @At(
-            value = "FIELD",
-            target = "Lnet/minecraft/world/level/Level;isClientSide:Z",
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;isClientSide()Z",
             shift = At.Shift.BEFORE,
             ordinal = 1
         ),

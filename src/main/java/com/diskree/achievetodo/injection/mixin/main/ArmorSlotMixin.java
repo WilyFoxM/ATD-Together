@@ -45,7 +45,7 @@ public class ArmorSlotMixin {
         method = "mayPickup",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/inventory/Slot;mayPickup(Lnet/minecraft/world/owner/player/Player;)Z"
+            target = "Lnet/minecraft/world/inventory/Slot;mayPickup(Lnet/minecraft/world/entity/player/Player;)Z"
         )
     )
     private boolean lockEquip(

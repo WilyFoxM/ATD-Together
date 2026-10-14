@@ -17,7 +17,7 @@ public class HorseEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/horse/Horse;makeMad()V",
+            target = "Lnet/minecraft/world/entity/animal/equine/Horse;makeMad()V",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

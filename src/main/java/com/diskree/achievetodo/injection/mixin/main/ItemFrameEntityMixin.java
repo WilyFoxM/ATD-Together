@@ -7,6 +7,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,7 +26,7 @@ public class ItemFrameEntityMixin {
         ),
         cancellable = true
     )
-    public void lockPlace(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void lockPlace(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         ItemFrame itemFrameEntity = (ItemFrame) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, itemFrameEntity)) {
             cir.setReturnValue(InteractionResult.SUCCESS);
@@ -41,7 +42,7 @@ public class ItemFrameEntityMixin {
         ),
         cancellable = true
     )
-    public void lockRotation(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void lockRotation(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         ItemFrame itemFrameEntity = (ItemFrame) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, itemFrameEntity)) {
             cir.setReturnValue(InteractionResult.SUCCESS);

@@ -15,7 +15,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,7 +34,13 @@ public class PlayerEntityMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    public void lockSleep(BlockPos pos, CallbackInfoReturnable<Either<Player.BedSleepingProblem, Unit>> cir) {
+    public void lockSleep(
+        AbstractBedBlock bedBlock,
+        BlockState bedBlockState,
+        BedRule rule,
+        BlockPos pos,
+        CallbackInfoReturnable<Either<Player.BedSleepingProblem, Unit>> cir
+    ) {
         Player player = (Player) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, player.level(), pos) ||
             AchieveToDoMod.isAbilityLocked(player, AbilityType.SLEEP)

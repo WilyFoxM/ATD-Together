@@ -2,6 +2,7 @@ package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.AchieveToDoMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -23,12 +24,13 @@ public class BubbleColumnBlockMixin {
         cancellable = true
     )
     public void lockDrainFluid(
-        @Nullable Player player,
+        @Nullable LivingEntity user,
         LevelAccessor worldAccess,
         BlockPos pos,
         BlockState state,
         CallbackInfoReturnable<ItemStack> cir
     ) {
+        Player player = user instanceof Player userPlayer ? userPlayer : null;
         if (worldAccess instanceof Level world && AchieveToDoMod.isTargetInLockedLandmark(player, world, pos)) {
             cir.setReturnValue(ItemStack.EMPTY);
         }

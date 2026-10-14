@@ -18,7 +18,7 @@ public class MooshroomEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "FIELD",
-            target = "Lnet/minecraft/world/entity/animal/MushroomCow;stewEffects:Lnet/minecraft/world/item/component/SuspiciousStewEffects;",
+            target = "Lnet/minecraft/world/entity/animal/cow/MushroomCow;stewEffects:Lnet/minecraft/world/item/component/SuspiciousStewEffects;",
             shift = At.Shift.BEFORE,
             ordinal = 0
         ),
@@ -35,7 +35,7 @@ public class MooshroomEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/animal/MushroomCow;level()Lnet/minecraft/world/level/Level;",
+            target = "Lnet/minecraft/world/entity/animal/cow/MushroomCow;level()Lnet/minecraft/world/level/Level;",
             shift = At.Shift.BEFORE,
             ordinal = 0
         ),

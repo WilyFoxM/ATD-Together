@@ -18,7 +18,7 @@ public abstract class WanderingTraderEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/npc/WanderingTrader;getOffers()Lnet/minecraft/world/item/trading/MerchantOffers;",
+            target = "Lnet/minecraft/world/entity/npc/wanderingtrader/WanderingTrader;getOffers()Lnet/minecraft/world/item/trading/MerchantOffers;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

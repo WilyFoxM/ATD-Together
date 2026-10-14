@@ -23,11 +23,11 @@ import java.util.Set;
 @Mixin(Scoreboard.class)
 public class ScoreboardMixin {
 
-    @Mixin(targets = "net/minecraft/scoreboard/Scoreboard$1")
+    @Mixin(targets = "net/minecraft/world/scores/Scoreboard$1")
     public static class ScoreMixin {
 
         @WrapOperation(
-            method = "update",
+            method = "sendScoreToPlayers",
             at = @At(
                 value = "INVOKE",
                 target = "Lnet/minecraft/world/scores/Scoreboard;onScoreChanged(Lnet/minecraft/world/scores/ScoreHolder;Lnet/minecraft/world/scores/Objective;Lnet/minecraft/world/scores/Score;)V"

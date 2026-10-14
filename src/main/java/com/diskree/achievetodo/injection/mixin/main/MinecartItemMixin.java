@@ -16,7 +16,7 @@ public class MinecartItemMixin {
         method = "useOn",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/vehicle/AbstractMinecart;useExperimentalMovement(Lnet/minecraft/world/level/Level;)Z",
+            target = "Lnet/minecraft/world/entity/vehicle/minecart/AbstractMinecart;useExperimentalMovement(Lnet/minecraft/world/level/Level;)Z",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

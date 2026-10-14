@@ -60,7 +60,7 @@ public abstract class WorldListWidgetMixin {
         method = "joinWorld",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/minecraft/Minecraft;createWorldOpenFlows()Lnet/minecraft/minecraft/gui/screens/worldselection/WorldOpenFlows;",
+            target = "Lnet/minecraft/client/Minecraft;createWorldOpenFlows()Lnet/minecraft/client/gui/screens/worldselection/WorldOpenFlows;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true

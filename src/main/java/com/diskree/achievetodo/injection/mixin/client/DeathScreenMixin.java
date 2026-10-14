@@ -21,7 +21,7 @@ public class DeathScreenMixin {
     private boolean hardcore;
 
     @WrapOperation(
-        method = "init",
+        method = "<init>",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/network/chat/Component;translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;"

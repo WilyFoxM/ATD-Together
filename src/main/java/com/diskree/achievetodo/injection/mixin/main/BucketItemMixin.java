@@ -3,6 +3,7 @@ package com.diskree.achievetodo.injection.mixin.main;
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.Level;
@@ -34,12 +35,13 @@ public class BucketItemMixin {
         cancellable = true
     )
     public void lockFillFluid(
-        @Nullable Player player,
+        @Nullable LivingEntity user,
         Level world,
         BlockPos pos,
         BlockHitResult hitResult,
         CallbackInfoReturnable<Boolean> cir
     ) {
+        Player player = user instanceof Player userPlayer ? userPlayer : null;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, world, pos) ||
             AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_WATER_BUCKET)
         ) {
@@ -50,19 +52,20 @@ public class BucketItemMixin {
     @Inject(
         method = "emptyContents",
         at = @At(
-            value = "FIELD",
-            target = "Lnet/minecraft/world/level/Level;isClientSide:Z",
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;isClientSide()Z",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
     )
     public void lockEmptying(
-        @Nullable Player player,
+        @Nullable LivingEntity user,
         Level world,
         BlockPos pos,
         BlockHitResult hitResult,
         CallbackInfoReturnable<Boolean> cir
     ) {
+        Player player = user instanceof Player userPlayer ? userPlayer : null;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, world, pos) ||
             content == Fluids.WATER && AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_WATER_BUCKET)
         ) {

@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.entity.vehicle.minecart.Minecart;
 import net.minecraft.world.level.Level;
@@ -53,11 +54,11 @@ public abstract class EntityMixin {
         method = "interact",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/Leashable;canHaveALeashAttachedToIt()Z"
+            target = "Lnet/minecraft/world/entity/Leashable;canHaveALeashAttachedTo(Lnet/minecraft/world/entity/Entity;)Z"
         ),
         cancellable = true
     )
-    public void lockLeashAttach(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void lockLeashAttach(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         Entity entity = (Entity) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, entity)) {
             cir.setReturnValue(InteractionResult.FAIL);
@@ -73,10 +74,27 @@ public abstract class EntityMixin {
         ),
         cancellable = true
     )
-    public void lockLeashDetach(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void lockLeashDetach(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         Entity entity = (Entity) (Object) this;
         if (AchieveToDoMod.isTargetInLockedLandmark(player, entity)) {
             cir.setReturnValue(InteractionResult.FAIL);
+        }
+    }
+
+    @Inject(
+        method = "interact",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Mob;attemptToShearEquipment(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)Z"
+        ),
+        cancellable = true
+    )
+    public void lockEquipmentShearing(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
+        Entity entity = (Entity) (Object) this;
+        if (AchieveToDoMod.isTargetInLockedLandmark(player, entity) ||
+            AchieveToDoMod.isAbilityLocked(player, AbilityType.USE_SHEARS)
+        ) {
+            cir.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 

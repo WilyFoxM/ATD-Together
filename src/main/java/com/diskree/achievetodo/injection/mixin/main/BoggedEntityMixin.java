@@ -18,7 +18,7 @@ public class BoggedEntityMixin {
         method = "mobInteract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/monster/Bogged;level()Lnet/minecraft/world/level/Level;",
+            target = "Lnet/minecraft/world/entity/monster/skeleton/Bogged;level()Lnet/minecraft/world/level/Level;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
