@@ -6,18 +6,22 @@ import com.diskree.achievetodo.client.Utils;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.ChatFormatting;
-import net.minecraft.util.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.sdl.SDL_DialogFileFilter;
+import org.lwjgl.system.MemoryUtil;
 
 import java.io.File;
 import java.io.IOException;
@@ -25,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -61,7 +66,8 @@ public class ExternalPackDownloader extends ConfirmScreen {
         boolean isOutdatedVersion
     ) {
         super(
-            null,
+            ignored -> {
+            },
             AchieveToDoClient.translate("downloader.title_prefix")
                 .append(
                     Component.literal(pack.getTitle())
@@ -70,9 +76,6 @@ public class ExternalPackDownloader extends ConfirmScreen {
             AchieveToDoClient.translate(
                     isOutdatedVersion ? "downloader.reason.outdated" : pack.getReasonKey()
                 )
-                .append(CommonComponents.NEW_LINE)
-                .append(CommonComponents.NEW_LINE)
-                .append(CommonComponents.NEW_LINE)
                 .append(CommonComponents.NEW_LINE)
                 .append(CommonComponents.NEW_LINE)
                 .append(
@@ -96,10 +99,8 @@ public class ExternalPackDownloader extends ConfirmScreen {
     }
 
     @Override
-    protected void addButtons(int y) {
-        int selectFileButtonX = (width - BUTTON_WIDTH) / 2;
-
-        downloadButton = addRenderableWidget(
+    protected void addButtons(@NotNull LinearLayout buttonLayout) {
+        downloadButton = buttonLayout.addChild(
             Button.builder(
                     AchieveToDoClient.translate("downloader.download"),
                     button -> {
@@ -108,51 +109,29 @@ public class ExternalPackDownloader extends ConfirmScreen {
                             button.active = false;
                             startDownload();
                         } else {
-                            Util.getPlatform().openUri(externalPack.getDownloadUrl());
+                            Blaze3D.openUri(URI.create(externalPack.getDownloadUrl()));
                         }
                     }
                 )
                 .tooltip(inGameDownloadSupported ? null :
                     Tooltip.create(AchieveToDoClient.translate("downloader.download.tooltip"))
                 )
-                .bounds(
-                    selectFileButtonX - BUTTON_MARGIN - BUTTON_WIDTH,
-                    y,
-                    inGameDownloadSupported ? BUTTON_WIDTH * 2 + BUTTON_MARGIN : BUTTON_WIDTH,
-                    BUTTON_HEIGHT
-                )
+                .width(inGameDownloadSupported ? BUTTON_WIDTH * 2 + BUTTON_MARGIN : BUTTON_WIDTH)
                 .build()
         );
 
         if (!inGameDownloadSupported) {
-            addRenderableWidget(
+            buttonLayout.addChild(
                 Button.builder(
                         AchieveToDoClient.translate("downloader.select_file"),
-                        button -> {
-                            try (MemoryStack stack = MemoryStack.stackPush()) {
-                                PointerBuffer filters = stack.mallocPointer(1);
-                                filters.put(0, stack.UTF8("*.zip"));
-
-                                @SuppressWarnings("DataFlowIssue")
-                                String selectedFilePath = TinyFileDialogs.tinyfd_openFileDialog(
-                                    AchieveToDoClient.translate("downloader.select_file").getString(),
-                                    System.getProperty("user.home"),
-                                    filters,
-                                    null,
-                                    false
-                                );
-                                if (selectedFilePath != null) {
-                                    handleDatapackFile(Paths.get(selectedFilePath));
-                                }
-                            }
-                        }
+                        button -> openFileDialog()
                     )
-                    .bounds(selectFileButtonX, y, BUTTON_WIDTH, BUTTON_HEIGHT)
+                    .width(BUTTON_WIDTH)
                     .build()
             );
         }
 
-        backButton = addRenderableWidget(
+        backButton = buttonLayout.addChild(
             Button.builder(
                     CommonComponents.GUI_BACK,
                     button -> {
@@ -163,33 +142,63 @@ public class ExternalPackDownloader extends ConfirmScreen {
                         }
                     }
                 )
-                .bounds(selectFileButtonX + BUTTON_WIDTH + BUTTON_MARGIN, y, BUTTON_WIDTH, BUTTON_HEIGHT)
+                .width(BUTTON_WIDTH)
                 .build()
         );
 
-        addRenderableWidget(
+        layout.addChild(
             Button.builder(
                     AchieveToDoClient.translate("downloader.learn_more"),
-                    button -> Util.getPlatform().openUri(externalPack.getPageUrl())
+                    button -> Blaze3D.openUri(URI.create(externalPack.getPageUrl()))
                 )
                 .tooltip(Tooltip.create(AchieveToDoClient.translate("downloader.learn_more.tooltip")))
-                .bounds(
-                    selectFileButtonX + BUTTON_WIDTH + BUTTON_MARGIN,
-                    y + BUTTON_HEIGHT + BUTTON_MARGIN,
-                    BUTTON_WIDTH,
-                    BUTTON_HEIGHT
-                )
+                .width(BUTTON_WIDTH)
                 .build()
         );
     }
 
+    private void openFileDialog() {
+        SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(1);
+        ByteBuffer filterName = MemoryUtil.memUTF8("ZIP");
+        ByteBuffer filterPattern = MemoryUtil.memUTF8("zip");
+        filters.get(0).name(filterName).pattern(filterPattern);
+        SDL_DialogFileCallback[] callback = new SDL_DialogFileCallback[1];
+        callback[0] = SDL_DialogFileCallback.create((userdata, fileList, filter) -> {
+            String selectedFilePath = null;
+            if (fileList != MemoryUtil.NULL) {
+                long firstFile = MemoryUtil.memGetAddress(fileList);
+                if (firstFile != MemoryUtil.NULL) {
+                    selectedFilePath = MemoryUtil.memUTF8(firstFile);
+                }
+            }
+            String path = selectedFilePath;
+            Minecraft.getInstance().execute(() -> {
+                filters.free();
+                MemoryUtil.memFree(filterName);
+                MemoryUtil.memFree(filterPattern);
+                callback[0].free();
+                if (path != null) {
+                    handleDatapackFile(Paths.get(path));
+                }
+            });
+        });
+        SDLDialog.SDL_ShowOpenFileDialog(
+            callback[0],
+            MemoryUtil.NULL,
+            MemoryUtil.NULL,
+            filters,
+            System.getProperty("user.home"),
+            false
+        );
+    }
+
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (isDownloadingCanceled.get() && keyCode == 256) {
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        if (isDownloadingCanceled.get() && event.isEscape()) {
             onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override

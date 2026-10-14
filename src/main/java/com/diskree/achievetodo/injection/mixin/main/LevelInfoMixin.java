@@ -154,7 +154,9 @@ public abstract class LevelInfoMixin implements LevelInfoExtension {
     @ModifyReturnValue(
         method = {
             "withGameType",
+            "withAllowCommands",
             "withDifficulty",
+            "withDifficultyLock",
             "withDataConfiguration",
             "copy"
         },

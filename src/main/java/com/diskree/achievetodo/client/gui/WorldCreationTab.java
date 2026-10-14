@@ -16,7 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SwitchGrid;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
@@ -79,7 +79,7 @@ public class WorldCreationTab extends GridLayoutTab {
         }
 
         configSelector = CycleButton
-            .builder(ProgressionConfig::getDisplayedText)
+            .builder(ProgressionConfig::getDisplayedText, defaultProgressionConfig)
             .withValues(progressionConfigs)
             .create(
                 0, 0, 150, 20,
@@ -97,7 +97,7 @@ public class WorldCreationTab extends GridLayoutTab {
         rootContainer.addChild(configSelector, layout.newCellSettings().paddingTop(2));
 
         CycleButton<Boolean> cooperativeModeButton = CycleButton
-            .onOffBuilder()
+            .onOffBuilder(worldCreatorExtension.achievetodo$isCooperativeModeEnabled())
             .withTooltip(value ->
                 Tooltip.create(AchieveToDoClient.translate("world_creation_tab.cooperative_mode.tooltip"))
             )
@@ -194,7 +194,7 @@ public class WorldCreationTab extends GridLayoutTab {
         int width = container.getWidth() + padding * 2;
         int height = container.getHeight() + padding * 2;
         context.blit(
-            RenderType::guiTextured,
+            RenderPipelines.GUI_TEXTURED,
             Screen.HEADER_SEPARATOR,
             x,
             y - lineHeight,
@@ -206,19 +206,19 @@ public class WorldCreationTab extends GridLayoutTab {
             lineHeight
         );
         context.blit(
-            RenderType::guiTextured,
+            RenderPipelines.GUI_TEXTURED,
             CONTAINER_BACKGROUND_TEXTURE,
             x,
             y,
-            x + width,
-            y + height,
+            (float) (x + width),
+            (float) (y + height),
             width,
             height,
             textureSize,
             textureSize
         );
         context.blit(
-            RenderType::guiTextured,
+            RenderPipelines.GUI_TEXTURED,
             Screen.FOOTER_SEPARATOR,
             x,
             y + height,

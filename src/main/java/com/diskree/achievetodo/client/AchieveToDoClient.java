@@ -1,6 +1,9 @@
 package com.diskree.achievetodo.client;
 
 import com.diskree.achievetodo.BuildConfig;
+import com.diskree.achievetodo.AchieveToDoMod;
+import com.diskree.achievetodo.client.render.VisionOverlay;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import com.diskree.achievetodo.ability.*;
 import com.diskree.achievetodo.client.gui.LockedLandmarkBox;
 import com.diskree.achievetodo.networking.c2s.DemystifyAbilityPayload;
@@ -116,6 +119,8 @@ public class AchieveToDoClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         registerPayloads();
+
+        HudElementRegistry.addFirst(AchieveToDoMod.getIdentifier("vision_overlay"), new VisionOverlay());
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             abilitiesConfiguration = null;

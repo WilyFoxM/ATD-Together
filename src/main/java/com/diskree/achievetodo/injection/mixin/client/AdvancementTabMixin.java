@@ -6,7 +6,15 @@ import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.client.gui.AdvancementsTabType;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.advancements.AdvancementTab;
+import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,13 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.AdvancementNode;
-import net.minecraft.advancements.DisplayInfo;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.advancements.AdvancementTab;
-import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
-import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 
 @Mixin(AdvancementTab.class)
 public abstract class AdvancementTabMixin {
@@ -33,16 +34,35 @@ public abstract class AdvancementTabMixin {
     @Unique
     private final Map<AbilityType, AdvancementWidget> pendingAbilityWidgets = new HashMap<>();
 
-    @Shadow
-    protected abstract void addWidget(AdvancementWidget widget, AdvancementHolder advancement);
-
-    @Shadow
-    @Final
-    private AdvancementNode rootNode;
+    @Unique
+    private final Map<AbilityType, AdvancementWidget> deferredAbilityWidgets = new HashMap<>();
 
     @Shadow
     @Final
     private Map<AdvancementHolder, AdvancementWidget> widgets;
+
+    @Shadow
+    protected abstract void addWidget(AdvancementWidget widget);
+
+    @Unique
+    private boolean isAbilitiesTab() {
+        AdvancementTab tab = (AdvancementTab) (Object) this;
+        return AdvancementsTabType.findByAdvancement(tab.getRootAdvancement().id()) == AdvancementsTabType.ABILITIES;
+    }
+
+    @Unique
+    private @Nullable AdvancementWidget findAbilityWidget(AbilityType abilityType) {
+        AdvancementWidget widget = pendingAbilityWidgets.get(abilityType);
+        if (widget != null) {
+            return widget;
+        }
+        for (var entry : widgets.entrySet()) {
+            if (AbilityType.findByAdvancement(entry.getKey()) == abilityType) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
 
     @Inject(
         method = "create",
@@ -57,7 +77,7 @@ public abstract class AdvancementTabMixin {
         CallbackInfoReturnable<AdvancementTab> cir
     ) {
         DisplayInfo advancementDisplay = rootNode.advancement().display().orElse(null);
-        if (advancementDisplay == null) {
+        if (advancementDisplay == null || advancementDisplay.background().isEmpty()) {
             cir.setReturnValue(null);
             return;
         }
@@ -71,114 +91,98 @@ public abstract class AdvancementTabMixin {
             for (AbilitiesHierarchyLayerType layerType : AbilitiesHierarchyLayerType.values()) {
                 childrenCount += layerType.getRowsCount();
             }
-            advancementDisplay.setLocation(advancementDisplay.getX(), (float) (childrenCount / 2));
+            rootNode.setLocation(rootNode.x(), (float) (childrenCount / 2));
+        }
+        AdvancementWidget rootWidget = AdvancementWidget.createWidget(client, rootNode);
+        if (rootWidget == null) {
+            cir.setReturnValue(null);
+            return;
         }
         cir.setReturnValue(new AdvancementTab(
             client,
             screen,
             tab.getPosition(),
             tab.getOrder(),
-            rootNode,
-            advancementDisplay
+            rootWidget,
+            advancementDisplay.icon(),
+            advancementDisplay.title(),
+            advancementDisplay.background().get().texturePath()
         ));
+    }
+
+    @Inject(
+        method = "addAdvancement",
+        at = @At("HEAD")
+    )
+    public void placeAbilityInRow(@NotNull AdvancementNode advancement, CallbackInfo ci) {
+        if (!isAbilitiesTab()) {
+            return;
+        }
+        AbilityType abilityType = AbilityType.findByAdvancement(advancement);
+        List<List<AbilityType>> rows = AchieveToDoClient.getAbilityRows();
+        if (abilityType == null || rows == null) {
+            return;
+        }
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            List<AbilityType> row = rows.get(rowIndex);
+            int columnIndex = row.indexOf(abilityType);
+            if (columnIndex == 0) {
+                advancement.setLocation(advancement.x(), rowIndex);
+                return;
+            }
+            if (columnIndex > 0) {
+                advancement.setLocation(columnIndex + 1, rowIndex);
+                return;
+            }
+        }
     }
 
     @WrapOperation(
         method = "addAdvancement",
         at = @At(
-            value = "NEW",
-            target = "(Lnet/minecraft/client/gui/screen/advancement/AdvancementTab;Lnet/minecraft/client/MinecraftClient;Lnet/minecraft/advancement/PlacedAdvancement;Lnet/minecraft/advancement/AdvancementDisplay;)Lnet/minecraft/client/gui/screen/advancement/AdvancementWidget;"
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;addWidget(Lnet/minecraft/client/gui/screens/advancements/AdvancementWidget;)V"
         )
     )
-    public AdvancementWidget restructureAbilitiesAdvancements(
+    public void chainAbilitiesInRows(
         AdvancementTab tab,
-        Minecraft client,
-        @NotNull AdvancementNode advancement,
-        DisplayInfo display,
-        @NotNull Operation<AdvancementWidget> original
+        @NotNull AdvancementWidget advancementWidget,
+        @NotNull Operation<Void> original
     ) {
-        AbilityType abilityTypeToAdd = null;
-        boolean isFirstInRow = false;
-        boolean shouldSkipVanillaBehavior = false;
-        if (AdvancementsTabType.findByAdvancement(rootNode) == AdvancementsTabType.ABILITIES) {
-            abilityTypeToAdd = AbilityType.findByAdvancement(advancement);
-            if (abilityTypeToAdd != null) {
-                List<List<AbilityType>> rows = AchieveToDoClient.getAbilityRows();
-                if (rows != null) {
-                    for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
-                        List<AbilityType> row = rows.get(rowIndex);
-                        if (abilityTypeToAdd == row.getFirst()) {
-                            isFirstInRow = true;
-                            display.setLocation(display.getX(), rowIndex);
-                            break;
-                        }
-                    }
-                    if (!isFirstInRow) {
-                        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
-                            List<AbilityType> row = rows.get(rowIndex);
-                            int columnIndex = row.indexOf(abilityTypeToAdd);
-                            if (columnIndex != -1) {
-                                display.setLocation(columnIndex + 1, rowIndex);
-                                break;
-                            }
-                        }
-                        shouldSkipVanillaBehavior = true;
-                    }
+        AbilityType abilityTypeToAdd = isAbilitiesTab() ? AbilityType.findByAdvancement(advancementWidget.getAdvancement()) : null;
+        List<List<AbilityType>> rows = AchieveToDoClient.getAbilityRows();
+        if (abilityTypeToAdd == null || rows == null) {
+            original.call(tab, advancementWidget);
+            return;
+        }
+        boolean isFirstInRow = rows.stream().anyMatch(row -> !row.isEmpty() && row.getFirst() == abilityTypeToAdd);
+        pendingAbilityWidgets.put(abilityTypeToAdd, advancementWidget);
+        if (isFirstInRow) {
+            original.call(tab, advancementWidget);
+        } else {
+            // Linked to the previous ability in its row once all abilities are known
+            deferredAbilityWidgets.put(abilityTypeToAdd, advancementWidget);
+        }
+        if (pendingAbilityWidgets.size() != AbilityType.values().length) {
+            return;
+        }
+        for (List<AbilityType> row : rows) {
+            for (int columnIndex = 1; columnIndex < row.size(); columnIndex++) {
+                AdvancementWidget currentWidget = deferredAbilityWidgets.remove(row.get(columnIndex));
+                if (currentWidget == null) {
+                    continue;
                 }
-            }
-        }
-        AdvancementWidget advancementWidget = original.call(tab, client, advancement, display);
-        if (abilityTypeToAdd != null) {
-            if (isFirstInRow || shouldSkipVanillaBehavior) {
-                pendingAbilityWidgets.put(abilityTypeToAdd, advancementWidget);
-            }
-            if (pendingAbilityWidgets.size() == AbilityType.values().length) {
-                List<List<AbilityType>> rows = AchieveToDoClient.getAbilityRows();
-
-                for (List<AbilityType> row : rows) {
-                    for (int columnIndex = 1; columnIndex < row.size(); columnIndex++) {
-                        AbilityType abilityType = row.get(columnIndex);
-                        AbilityType previousAbilityType = row.get(columnIndex - 1);
-                        AdvancementWidget currentWidget = pendingAbilityWidgets.get(abilityType);
-                        if (currentWidget == null) {
-                            for (AdvancementHolder widgetAdvancement : widgets.keySet()) {
-                                if (AbilityType.findByAdvancement(widgetAdvancement) == abilityType) {
-                                    currentWidget = widgets.get(widgetAdvancement);
-                                }
-                            }
-                        }
-                        if (currentWidget == null) {
-                            continue;
-                        }
-                        AdvancementWidget parentWidget = pendingAbilityWidgets.get(previousAbilityType);
-                        if (parentWidget == null) {
-                            for (AdvancementHolder widgetAdvancement : widgets.keySet()) {
-                                if (AbilityType.findByAdvancement(widgetAdvancement) == previousAbilityType) {
-                                    parentWidget = widgets.get(widgetAdvancement);
-                                }
-                            }
-                        }
-                        if (parentWidget == null) {
-                            continue;
-                        }
-                        currentWidget.parent = parentWidget;
-                        parentWidget.addChild(currentWidget);
-                        addWidget(currentWidget, currentWidget.advancementNode.holder());
-                    }
+                AdvancementWidget parentWidget = findAbilityWidget(row.get(columnIndex - 1));
+                if (parentWidget != null) {
+                    currentWidget.parent = parentWidget;
+                    parentWidget.addChild(currentWidget);
                 }
+                original.call(tab, currentWidget);
             }
         }
-        return shouldSkipVanillaBehavior ? null : advancementWidget;
-    }
-
-    @Inject(
-        method = "addWidget",
-        at = @At(value = "HEAD"),
-        cancellable = true
-    )
-    public void skipNullWidget(AdvancementWidget widget, @NotNull AdvancementHolder advancement, CallbackInfo ci) {
-        if (widget == null) {
-            ci.cancel();
+        for (AdvancementWidget remainingWidget : deferredAbilityWidgets.values()) {
+            original.call(tab, remainingWidget);
         }
+        deferredAbilityWidgets.clear();
     }
 }

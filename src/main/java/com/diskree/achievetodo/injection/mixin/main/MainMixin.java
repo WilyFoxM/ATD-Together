@@ -8,9 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.server.Main;
-import net.minecraft.server.dedicated.DedicatedServerProperties;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.server.dedicated.DedicatedServerSettings;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -22,24 +20,22 @@ import org.spongepowered.asm.mixin.injection.At;
 public class MainMixin {
 
     @WrapOperation(
-        method = "method_43613(Lcom/mojang/serialization/Dynamic;Ljoptsimple/OptionSet;Ljoptsimple/OptionSpec;Lnet/minecraft/server/dedicated/ServerPropertiesLoader;Ljoptsimple/OptionSpec;Lnet/minecraft/server/SaveLoading$LoadContextSupplierContext;)Lnet/minecraft/server/SaveLoading$LoadContext;",
+        method = "createNewWorldData",
         at = @At(
             value = "NEW",
-            target = "(Ljava/lang/String;Lnet/minecraft/world/GameMode;ZLnet/minecraft/world/Difficulty;ZLnet/minecraft/world/GameRules;Lnet/minecraft/resource/DataConfiguration;)Lnet/minecraft/world/level/LevelInfo;"
+            target = "net/minecraft/world/level/LevelSettings"
         )
     )
     private static LevelSettings readConfigNameFromServerProperties(
         String name,
         GameType gameMode,
-        boolean hardcore,
-        Difficulty difficulty,
+        LevelSettings.DifficultySettings difficultySettings,
         boolean allowCommands,
-        GameRules gameRules,
         WorldDataConfiguration dataConfiguration,
         @NotNull Operation<LevelSettings> original,
-        @Local @NotNull DedicatedServerProperties serverPropertiesHandler
+        @Local(argsOnly = true) @NotNull DedicatedServerSettings settings
     ) {
-        String configName = serverPropertiesHandler.get(Constants.ConfigKey.SERVER_CONFIG_PROPERTY_NAME, "");
+        String configName = settings.getProperties().get(Constants.ConfigKey.SERVER_CONFIG_PROPERTY_NAME, "");
         if (configName == null || configName.isEmpty()) {
             throw new IllegalStateException(
                 "You must set " + Constants.ConfigKey.SERVER_CONFIG_PROPERTY_NAME +
@@ -48,9 +44,7 @@ public class MainMixin {
                     Utils.buildModrinthModUrl(BuildConfig.MOD_ID)
             );
         }
-        LevelSettings levelInfo = original.call(
-            name, gameMode, hardcore, difficulty, allowCommands, gameRules, dataConfiguration
-        );
+        LevelSettings levelInfo = original.call(name, gameMode, difficultySettings, allowCommands, dataConfiguration);
         if (levelInfo instanceof LevelInfoExtension levelInfoExtension) {
             levelInfoExtension.achievetodo$setConfigName(configName);
         }

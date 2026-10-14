@@ -34,7 +34,8 @@ import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.Tab;
-import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
@@ -59,11 +60,11 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
     }
 
     @Override
-    public void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractBackground(context, mouseX, mouseY, delta);
         if (worldCreationTab != null &&
             tabNavigationBar != null &&
-            tabNavigationBar.tabManager.getCurrentTab() == worldCreationTab
+            tabManager.getCurrentTab() == worldCreationTab
         ) {
             worldCreationTab.render(context);
         }
@@ -87,10 +88,11 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
     private @Nullable PackRepository tempDataPackRepository;
 
     @Shadow
-    private @Nullable TabNavigationBar tabNavigationBar;
+    private @Nullable MenuTabBar tabNavigationBar;
 
     @Shadow
-    public abstract void onCreate();
+    @Final
+    private TabManager tabManager;
 
     @Shadow
     protected abstract @Nullable Path getOrCreateTempDataPackDir();
@@ -109,7 +111,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
         method = "init",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/components/tabs/TabNavigationBar$Builder;addTabs([Lnet/minecraft/client/gui/components/tabs/Tab;)Lnet/minecraft/client/gui/components/tabs/TabNavigationBar$Builder;"
+            target = "Lnet/minecraft/client/gui/components/tabs/MenuTabBar$Builder;addTabs([Lnet/minecraft/client/gui/components/tabs/Tab;)Lnet/minecraft/client/gui/components/tabs/MenuTabBar$Builder;"
         )
     )
     private void addTab(@NotNull Args args) {
@@ -124,19 +126,19 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
     }
 
     @Inject(
-        method = "createFromExisting(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/world/level/LevelSettings;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContext;Ljava/nio/file/Path;)Lnet/minecraft/client/gui/screens/worldselection/CreateWorldScreen;",
+        method = "createFromExisting",
         at = @At(value = "TAIL")
     )
     private static void parseWorldOptionsOnRecreate(
         Minecraft client,
-        Screen parent,
+        Runnable onClose,
         @NotNull LevelSettings levelInfo,
         WorldCreationContext generatorOptionsHolder,
         Path dataPackTempDir,
         CallbackInfoReturnable<CreateWorldScreen> cir,
         @Local @NotNull CreateWorldScreen createWorldScreen
     ) {
-        WorldDataConfiguration dataConfiguration = levelInfo.getDataConfiguration();
+        WorldDataConfiguration dataConfiguration = levelInfo.dataConfiguration();
         if (dataConfiguration != null) {
             DataPackConfig dataPackSettings = dataConfiguration.dataPacks();
             if (dataPackSettings != null) {
@@ -221,7 +223,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
             }
             client.gui.setScreen(new ExternalPackDownloader(createWorldScreen, requiredPack, isFileDownloaded -> {
                 if (isFileDownloaded) {
-                    onCreate();
+                    createWorldScreen.onCreate();
                 }
             }, false));
             ci.cancel();
@@ -299,10 +301,7 @@ public abstract class CreateWorldScreenMixin extends Screen implements CreateWor
 
     @ModifyReturnValue(
         method = "createLevelSettings",
-        at = @At(
-            value = "RETURN",
-            ordinal = 1
-        )
+        at = @At("RETURN")
     )
     private LevelSettings setConfigName(LevelSettings levelInfo) {
         if (uiState instanceof WorldCreatorExtension worldCreatorExtension &&
