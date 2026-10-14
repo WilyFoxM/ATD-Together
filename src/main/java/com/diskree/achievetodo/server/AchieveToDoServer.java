@@ -24,20 +24,26 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.advancement.AdvancementEntry;
-import net.minecraft.advancement.PlayerAdvancementTracker;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.scoreboard.*;
-import net.minecraft.server.PlayerManager;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.stat.ServerStatHandler;
-import net.minecraft.structure.StructureStart;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.Chunk;
+import net.minecraft.server.PlayerAdvancements;
+import net.minecraft.server.ServerScoreboard;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.stats.ServerStatsCounter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -54,23 +60,23 @@ public class AchieveToDoServer implements ServerModInitializer {
     private final Map<TrackedStatisticsDataType, Map<UUID, Integer>> trackedStats = new HashMap<>();
 
     public AdvancementsMode currentAdvancementsMode;
-    public ScoreboardObjective currentScoreboardObjective;
-    public ScoreboardDisplaySlot currentScoreboardDisplaySlot;
+    public Objective currentScoreboardObjective;
+    public DisplaySlot currentScoreboardDisplaySlot;
 
     public void prepareScoreboard(ServerScoreboard scoreboard) {
         AdvancementsMode oldAdvancementsMode = currentAdvancementsMode;
-        ScoreboardObjective oldScoreboardObjective = currentScoreboardObjective;
-        ScoreboardDisplaySlot oldScoreboardDisplaySlot = currentScoreboardDisplaySlot;
+        Objective oldScoreboardObjective = currentScoreboardObjective;
+        DisplaySlot oldScoreboardDisplaySlot = currentScoreboardDisplaySlot;
 
         currentAdvancementsMode = null;
         currentScoreboardObjective = null;
         currentScoreboardDisplaySlot = null;
 
-        ScoreboardDisplaySlot[] slotPriority = {
-            ScoreboardDisplaySlot.SIDEBAR, ScoreboardDisplaySlot.LIST, ScoreboardDisplaySlot.BELOW_NAME
+        DisplaySlot[] slotPriority = {
+            DisplaySlot.SIDEBAR, DisplaySlot.LIST, DisplaySlot.BELOW_NAME
         };
-        for (ScoreboardDisplaySlot displaySlot : slotPriority) {
-            ScoreboardObjective objective = scoreboard.getObjectiveForSlot(displaySlot);
+        for (DisplaySlot displaySlot : slotPriority) {
+            Objective objective = scoreboard.getDisplayObjective(displaySlot);
             if (objective != null) {
                 AdvancementsMode advancementsMode = AdvancementsMode.findByObjectiveName(objective.getName());
                 if (advancementsMode != null) {
@@ -102,17 +108,17 @@ public class AchieveToDoServer implements ServerModInitializer {
                 currentScoreboardObjective.getName(),
                 currentScoreboardDisplaySlot
             );
-            for (ServerPlayerEntity serverPlayer : scoreboard.server.getPlayerManager().getPlayerList()) {
+            for (ServerPlayer serverPlayer : scoreboard.server.getPlayerList().getPlayers()) {
                 updateObtainedCount(scoreboard, serverPlayer);
             }
         }
     }
 
-    public void setObtainedCount(@NotNull ServerPlayerEntity player, int obtainedCount) {
+    public void setObtainedCount(@NotNull ServerPlayer player, int obtainedCount) {
         if (isNotReady()) {
             return;
         }
-        UUID playerUuid = player.getUuid();
+        UUID playerUuid = player.getUUID();
         int oldCount = obtainedAdvancementsCountByPlayers.getOrDefault(playerUuid, Integer.MIN_VALUE);
         obtainedAdvancementsCountByPlayers.put(playerUuid, obtainedCount);
         Set<LandmarkType> unlockedLandmarkTypes = null;
@@ -170,26 +176,26 @@ public class AchieveToDoServer implements ServerModInitializer {
         }
     }
 
-    public void setScore(@NotNull ServerPlayerEntity player, @NotNull TrackedScoreType progressType, int progress) {
+    public void setScore(@NotNull ServerPlayer player, @NotNull TrackedScoreType progressType, int progress) {
         if (progressType.isPercentage()) {
             progress = Math.max(0, Math.min(100, (int) ((progress * 100.0) / progressType.getFinalValue())));
         }
         var progressByPlayers = trackedScores.computeIfAbsent(progressType, k -> new Object2IntOpenHashMap<>());
-        Integer currentProgress = progressByPlayers.get(player.getUuid());
+        Integer currentProgress = progressByPlayers.get(player.getUUID());
         if (currentProgress == null || !currentProgress.equals(progress)) {
-            progressByPlayers.put(player.getUuid(), progress);
+            progressByPlayers.put(player.getUUID(), progress);
             ServerPlayNetworking.send(player, new ScoreProgressChangedPayload(progressType, progress));
         }
     }
 
-    public void setStat(@NotNull ServerPlayerEntity player, @NotNull TrackedStatisticsDataType statType, int progress) {
+    public void setStat(@NotNull ServerPlayer player, @NotNull TrackedStatisticsDataType statType, int progress) {
         if (statType.isPercentage()) {
             progress = Math.max(0, Math.min(100, (int) ((progress * 100.0) / statType.getFinalValue())));
         }
         var progressByPlayers = trackedStats.computeIfAbsent(statType, k -> new Object2IntOpenHashMap<>());
-        Integer currentProgress = progressByPlayers.get(player.getUuid());
+        Integer currentProgress = progressByPlayers.get(player.getUUID());
         if (currentProgress == null || !currentProgress.equals(progress)) {
-            progressByPlayers.put(player.getUuid(), progress);
+            progressByPlayers.put(player.getUUID(), progress);
             ServerPlayNetworking.send(player, new StatisticsDataProgressChangedPayload(statType, progress));
         }
     }
@@ -201,12 +207,12 @@ public class AchieveToDoServer implements ServerModInitializer {
             currentScoreboardDisplaySlot == null;
     }
 
-    public boolean isAbilityLocked(@NotNull ServerPlayerEntity player, @NotNull AbilityType abilityType) {
+    public boolean isAbilityLocked(@NotNull ServerPlayer player, @NotNull AbilityType abilityType) {
         return isAbilityLocked(player, abilityType, false);
     }
 
     public boolean isAbilityLocked(
-        @NotNull ServerPlayerEntity player,
+        @NotNull ServerPlayer player,
         @NotNull AbilityType abilityType,
         boolean checkOnly
     ) {
@@ -216,7 +222,7 @@ public class AchieveToDoServer implements ServerModInitializer {
         if (isNotReady()) {
             return true;
         }
-        int obtainedCount = obtainedAdvancementsCountByPlayers.getOrDefault(player.getUuid(), Integer.MIN_VALUE);
+        int obtainedCount = obtainedAdvancementsCountByPlayers.getOrDefault(player.getUUID(), Integer.MIN_VALUE);
         int requiredCount = abilitiesConfiguration.get(abilityType);
         if (requiredCount == Constants.Progression.INITIALLY_UNLOCKED_FLAG ||
             requiredCount != Constants.Progression.PERMANENTLY_LOCKED_FLAG && obtainedCount >= requiredCount
@@ -224,27 +230,27 @@ public class AchieveToDoServer implements ServerModInitializer {
             return false;
         }
         if (!checkOnly) {
-            Text lockedMessageText;
+            Component lockedMessageText;
             if (requiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
                 lockedMessageText = abilityType.buildPermanentlyLockedMessage();
             } else {
                 int leftCount = requiredCount - obtainedCount;
                 lockedMessageText = abilityType.buildUnlockProgressMessage(leftCount);
             }
-            player.sendMessage(lockedMessageText, true);
+            player.displayClientMessage(lockedMessageText, true);
             demystifyAbility(player, abilityType);
         }
         return true;
     }
 
     public boolean isTargetInLockedLandmark(
-        @NotNull ServerPlayerEntity actor,
+        @NotNull ServerPlayer actor,
         @NotNull DimensionType targetDimensionType,
-        @NotNull Box targetBox
+        @NotNull AABB targetBox
     ) {
-        BlockBox targetBlockBox = Utils.toBlockBox(targetBox);
+        BoundingBox targetBlockBox = Utils.toBlockBox(targetBox);
         for (var entry : playersByLockedLandmarkTypes.entrySet()) {
-            if (entry.getValue().contains(actor.getUuid())) {
+            if (entry.getValue().contains(actor.getUUID())) {
                 LandmarkType landmarkType = entry.getKey();
                 for (Map<LandmarkType, Set<DimensionalBlockBox>> landmarks : landmarksByChunks.values()) {
                     Set<DimensionalBlockBox> dimensionalBlockBoxes = landmarks.get(landmarkType);
@@ -274,7 +280,7 @@ public class AchieveToDoServer implements ServerModInitializer {
     }
 
     public void onLandmarksLoadedStatusChanged(
-        @NotNull ServerWorld world,
+        @NotNull ServerLevel world,
         @NotNull ChunkPos chunkPos,
         @NotNull Map<LandmarkType, Set<DimensionalBlockBox>> landmarks,
         boolean isLoaded
@@ -330,9 +336,9 @@ public class AchieveToDoServer implements ServerModInitializer {
                     .add(type);
             }
         }
-        PlayerManager playerManager = world.getServer().getPlayerManager();
+        PlayerList playerManager = world.getServer().getPlayerList();
         for (UUID playerUuid : landmarkTypesByPlayers.keySet()) {
-            ServerPlayerEntity player = playerManager.getPlayer(playerUuid);
+            ServerPlayer player = playerManager.getPlayer(playerUuid);
             if (player == null) {
                 continue;
             }
@@ -348,7 +354,7 @@ public class AchieveToDoServer implements ServerModInitializer {
     }
 
     public void onLandmarkResized(
-        @NotNull ServerWorld world,
+        @NotNull ServerLevel world,
         @NotNull ChunkPos chunkPos,
         LandmarkType landmarkType,
         DimensionalBlockBox oldDimensionalBlockBox,
@@ -370,9 +376,9 @@ public class AchieveToDoServer implements ServerModInitializer {
         if (playerUuids == null) {
             return;
         }
-        PlayerManager playerManager = world.getServer().getPlayerManager();
+        PlayerList playerManager = world.getServer().getPlayerList();
         for (UUID playerUuid : playerUuids) {
-            ServerPlayerEntity player = playerManager.getPlayer(playerUuid);
+            ServerPlayer player = playerManager.getPlayer(playerUuid);
             if (player == null) {
                 continue;
             }
@@ -390,9 +396,9 @@ public class AchieveToDoServer implements ServerModInitializer {
         registerInternalDataPacks();
         registerPayloads();
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
-            if (server.getSaveProperties().getLevelInfo() instanceof LevelInfoExtension levelInfoExtension) {
+            if (server.getWorldData().getLevelSettings() instanceof LevelInfoExtension levelInfoExtension) {
                 abilitiesConfiguration = levelInfoExtension.achievetodo$getAbilitiesConfiguration(
-                    server.getSaveProperties().getGeneratorOptions().getSeed()
+                    server.getWorldData().worldGenOptions().seed()
                 );
                 AchieveToDoMod.logger.info("Abilities configuration loaded");
             }
@@ -413,36 +419,36 @@ public class AchieveToDoServer implements ServerModInitializer {
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> onChunkLoadedStatusChanged(world, chunk, false));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayerEntity player = handler.player;
+            ServerPlayer player = handler.player;
             if (isNotReady()) {
-                player.networkHandler.disconnect(Text.literal(BuildConfig.MOD_NAME + " is not ready yet"));
+                player.connection.disconnect(Component.literal(BuildConfig.MOD_NAME + " is not ready yet"));
                 return;
             }
             ServerPlayNetworking.send(player, new SyncAbilitiesConfigurationPayload(abilitiesConfiguration));
             updateObtainedCount(server.getScoreboard(), player);
-            ScoreHolder scoreHolder = ScoreHolder.fromName(player.getNameForScoreboard());
+            ScoreHolder scoreHolder = ScoreHolder.forNameOnly(player.getScoreboardName());
             Scoreboard scoreboard = player.getScoreboard();
             for (var entry : TrackedScoreType.SCORES.entrySet()) {
-                ReadableScoreboardScore scoreboardScore = scoreboard.getScore(
-                    scoreHolder, scoreboard.getNullableObjective(entry.getKey())
+                ReadOnlyScoreInfo scoreboardScore = scoreboard.getPlayerScoreInfo(
+                    scoreHolder, scoreboard.getObjective(entry.getKey())
                 );
                 if (scoreboardScore != null) {
-                    int score = scoreboardScore.getScore();
+                    int score = scoreboardScore.value();
                     for (TrackedScoreType type : entry.getValue()) {
                         setScore(player, type, type.fixScore(scoreboard, scoreHolder, score));
                     }
                 }
             }
-            ServerStatHandler serverStatHandler = player.getStatHandler();
+            ServerStatsCounter serverStatHandler = player.getStats();
             for (var entry : TrackedStatisticsDataType.STATISTICS_DATA.entrySet()) {
-                int statValue = serverStatHandler.getStat(entry.getKey());
+                int statValue = serverStatHandler.getValue(entry.getKey());
                 for (TrackedStatisticsDataType trackedStatisticsDataType : entry.getValue()) {
                     setStat(player, trackedStatisticsDataType, statValue);
                 }
             }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            UUID playerUuid = handler.player.getUuid();
+            UUID playerUuid = handler.player.getUUID();
             obtainedAdvancementsCountByPlayers.remove(playerUuid);
             for (Map<UUID, Integer> players : trackedScores.values()) {
                 players.remove(playerUuid);
@@ -474,16 +480,16 @@ public class AchieveToDoServer implements ServerModInitializer {
         );
     }
 
-    private void onChunkLoadedStatusChanged(@NotNull ServerWorld world, @NotNull Chunk chunk, boolean isLoaded) {
-        DimensionType dimensionType = DimensionType.findByWorld(world.getRegistryKey());
+    private void onChunkLoadedStatusChanged(@NotNull ServerLevel world, @NotNull ChunkAccess chunk, boolean isLoaded) {
+        DimensionType dimensionType = DimensionType.findByWorld(world.dimension());
         if (dimensionType == null) {
             return;
         }
         Map<LandmarkType, Set<DimensionalBlockBox>> landmarks = null;
-        for (StructureStart structureStart : chunk.getStructureStarts().values()) {
+        for (StructureStart structureStart : chunk.getAllStarts().values()) {
             if (structureStart instanceof StructureStartExtension structureStartExtension) {
                 LandmarkType landmarkType = structureStartExtension.achievetodo$getLandmarkType();
-                BlockBox landmarkBlockBox = structureStartExtension.achievetodo$getLandmarkBlockBox();
+                BoundingBox landmarkBlockBox = structureStartExtension.achievetodo$getLandmarkBlockBox();
                 if (landmarkType != null && landmarkBlockBox != null) {
                     if (landmarks == null) {
                         landmarks = new HashMap<>();
@@ -509,57 +515,57 @@ public class AchieveToDoServer implements ServerModInitializer {
         }
     }
 
-    private void updateObtainedCount(ServerScoreboard scoreboard, @NotNull ServerPlayerEntity player) {
+    private void updateObtainedCount(ServerScoreboard scoreboard, @NotNull ServerPlayer player) {
         if (isNotReady()) {
             return;
         }
         int count = 0;
-        String playerName = player.getNameForScoreboard();
+        String playerName = player.getScoreboardName();
         if (currentAdvancementsMode.isTeamsMode()) {
-            Team team = scoreboard.getScoreHolderTeam(playerName);
+            PlayerTeam team = scoreboard.getPlayersTeam(playerName);
             if (team == null) {
                 AchieveToDoMod.logger.warn("Player [{}] is not a member of any team!", playerName);
                 return;
             }
-            for (String teamMemberName : team.getPlayerList()) {
-                ReadableScoreboardScore teamMemberScore = scoreboard.getScore(
-                    ScoreHolder.fromName(teamMemberName),
+            for (String teamMemberName : team.getPlayers()) {
+                ReadOnlyScoreInfo teamMemberScore = scoreboard.getPlayerScoreInfo(
+                    ScoreHolder.forNameOnly(teamMemberName),
                     currentScoreboardObjective
                 );
                 if (teamMemberScore != null) {
-                    count += teamMemberScore.getScore();
+                    count += teamMemberScore.value();
                 }
             }
         } else {
-            ReadableScoreboardScore playerScore = scoreboard.getScore(
-                ScoreHolder.fromName(playerName),
+            ReadOnlyScoreInfo playerScore = scoreboard.getPlayerScoreInfo(
+                ScoreHolder.forNameOnly(playerName),
                 currentScoreboardObjective
             );
             if (playerScore != null) {
-                count = playerScore.getScore();
+                count = playerScore.value();
             }
         }
         setObtainedCount(player, count);
     }
 
-    private void demystifyAbility(@NotNull ServerPlayerEntity player, @NotNull AbilityType ability) {
-        AdvancementEntry advancement = player.server.getAdvancementLoader()
+    private void demystifyAbility(@NotNull ServerPlayer player, @NotNull AbilityType ability) {
+        AdvancementHolder advancement = player.server.getAdvancements()
             .get(AbilityAdvancementsGenerator.buildAdvancementId(ability));
-        player.getAdvancementTracker().grantCriterion(
+        player.getAdvancements().award(
             advancement,
             AbilityAdvancementsGenerator.DEMYSTIFIED_CRITERION
         );
     }
 
-    private void setAbilityLocked(@NotNull ServerPlayerEntity player, @NotNull AbilityType ability, boolean isLocked) {
-        AdvancementEntry advancement = player.server.getAdvancementLoader()
+    private void setAbilityLocked(@NotNull ServerPlayer player, @NotNull AbilityType ability, boolean isLocked) {
+        AdvancementHolder advancement = player.server.getAdvancements()
             .get(AbilityAdvancementsGenerator.buildAdvancementId(ability));
-        PlayerAdvancementTracker advancementTracker = player.getAdvancementTracker();
+        PlayerAdvancements advancementTracker = player.getAdvancements();
         if (isLocked) {
-            advancementTracker.revokeCriterion(advancement, AbilityAdvancementsGenerator.UNLOCKED_CRITERION);
+            advancementTracker.revoke(advancement, AbilityAdvancementsGenerator.UNLOCKED_CRITERION);
         } else {
-            for (String criterion : advancementTracker.getProgress(advancement).getUnobtainedCriteria()) {
-                advancementTracker.grantCriterion(advancement, criterion);
+            for (String criterion : advancementTracker.getOrStartProgress(advancement).getRemainingCriteria()) {
+                advancementTracker.award(advancement, criterion);
             }
         }
     }

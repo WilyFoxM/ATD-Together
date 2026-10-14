@@ -5,14 +5,24 @@ import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.client.gui.DesignCodePalette;
 import com.diskree.achievetodo.client.gui.LockedLandmarkBox;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.render.*;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.FogParameters;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.TimeUnit;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
 
     @Unique
@@ -34,8 +44,8 @@ public abstract class WorldRendererMixin {
     private static final float ENTER_LOCKED_LANDMARK_BORDER_FADE_ALPHA_SPEED = 0.003f;
 
     @Unique
-    private static final Identifier LOCKED_LANDMARK_BORDER_TEXTURE =
-        Identifier.ofVanilla("textures/misc/forcefield.png");
+    private static final ResourceLocation LOCKED_LANDMARK_BORDER_TEXTURE =
+        ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
 
     @Unique
     private LockedLandmarkBox lastLockedLandmarkBox = null;
@@ -52,10 +62,10 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(x + segmentX, minY, z).texture(animationTime - textureU, animationTime + halfSegmentZ);
-        b.vertex(x + segmentX, minY, z + segmentZ).texture(animationTime - textureU, animationTime);
-        b.vertex(x, minY, z + segmentZ).texture(animationTime - textureU + halfSegmentX, animationTime);
-        b.vertex(x, minY, z).texture(animationTime - textureU + halfSegmentX, animationTime + halfSegmentZ);
+        b.addVertex(x + segmentX, minY, z).setUv(animationTime - textureU, animationTime + halfSegmentZ);
+        b.addVertex(x + segmentX, minY, z + segmentZ).setUv(animationTime - textureU, animationTime);
+        b.addVertex(x, minY, z + segmentZ).setUv(animationTime - textureU + halfSegmentX, animationTime);
+        b.addVertex(x, minY, z).setUv(animationTime - textureU + halfSegmentX, animationTime + halfSegmentZ);
     }
 
     @Unique
@@ -67,10 +77,10 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(x, maxY, z).texture(animationTime - textureU + halfSegmentX, animationTime + halfSegmentZ);
-        b.vertex(x, maxY, z + segmentZ).texture(animationTime - textureU + halfSegmentX, animationTime);
-        b.vertex(x + segmentX, maxY, z + segmentZ).texture(animationTime - textureU, animationTime);
-        b.vertex(x + segmentX, maxY, z).texture(animationTime - textureU, animationTime + halfSegmentZ);
+        b.addVertex(x, maxY, z).setUv(animationTime - textureU + halfSegmentX, animationTime + halfSegmentZ);
+        b.addVertex(x, maxY, z + segmentZ).setUv(animationTime - textureU + halfSegmentX, animationTime);
+        b.addVertex(x + segmentX, maxY, z + segmentZ).setUv(animationTime - textureU, animationTime);
+        b.addVertex(x + segmentX, maxY, z).setUv(animationTime - textureU, animationTime + halfSegmentZ);
     }
 
     @Unique
@@ -82,10 +92,10 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(x, y, minZ).texture(animationTime - textureU + halfSegmentX, animationTime);
-        b.vertex(x, y + segmentY, minZ).texture(animationTime - textureU + halfSegmentX, animationTime + halfSegmentY);
-        b.vertex(x + segmentX, y + segmentY, minZ).texture(animationTime - textureU, animationTime + halfSegmentY);
-        b.vertex(x + segmentX, y, minZ).texture(animationTime - textureU, animationTime);
+        b.addVertex(x, y, minZ).setUv(animationTime - textureU + halfSegmentX, animationTime);
+        b.addVertex(x, y + segmentY, minZ).setUv(animationTime - textureU + halfSegmentX, animationTime + halfSegmentY);
+        b.addVertex(x + segmentX, y + segmentY, minZ).setUv(animationTime - textureU, animationTime + halfSegmentY);
+        b.addVertex(x + segmentX, y, minZ).setUv(animationTime - textureU, animationTime);
     }
 
     @Unique
@@ -97,10 +107,10 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(x, y, maxZ).texture(animationTime - textureU + halfSegmentX, animationTime);
-        b.vertex(x + segmentX, y, maxZ).texture(animationTime - textureU, animationTime);
-        b.vertex(x + segmentX, y + segmentY, maxZ).texture(animationTime - textureU, animationTime + halfSegmentY);
-        b.vertex(x, y + segmentY, maxZ).texture(animationTime - textureU + halfSegmentX, animationTime + halfSegmentY);
+        b.addVertex(x, y, maxZ).setUv(animationTime - textureU + halfSegmentX, animationTime);
+        b.addVertex(x + segmentX, y, maxZ).setUv(animationTime - textureU, animationTime);
+        b.addVertex(x + segmentX, y + segmentY, maxZ).setUv(animationTime - textureU, animationTime + halfSegmentY);
+        b.addVertex(x, y + segmentY, maxZ).setUv(animationTime - textureU + halfSegmentX, animationTime + halfSegmentY);
     }
 
     @Unique
@@ -112,10 +122,10 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(minX, y, z).texture(animationTime - textureU + halfSegmentZ, animationTime);
-        b.vertex(minX, y, z + segmentZ).texture(animationTime - textureU, animationTime);
-        b.vertex(minX, y + segmentY, z + segmentZ).texture(animationTime - textureU, animationTime + halfSegmentY);
-        b.vertex(minX, y + segmentY, z).texture(animationTime - textureU + halfSegmentZ, animationTime + halfSegmentY);
+        b.addVertex(minX, y, z).setUv(animationTime - textureU + halfSegmentZ, animationTime);
+        b.addVertex(minX, y, z + segmentZ).setUv(animationTime - textureU, animationTime);
+        b.addVertex(minX, y + segmentY, z + segmentZ).setUv(animationTime - textureU, animationTime + halfSegmentY);
+        b.addVertex(minX, y + segmentY, z).setUv(animationTime - textureU + halfSegmentZ, animationTime + halfSegmentY);
     }
 
     @Unique
@@ -127,38 +137,38 @@ public abstract class WorldRendererMixin {
         float textureU,
         float animationTime
     ) {
-        b.vertex(maxX, y + segmentY, z).texture(animationTime - textureU + halfSegmentZ, animationTime + halfSegmentY);
-        b.vertex(maxX, y + segmentY, z + segmentZ).texture(animationTime - textureU + halfSegmentZ, animationTime);
-        b.vertex(maxX, y, z + segmentZ).texture(animationTime - textureU, animationTime);
-        b.vertex(maxX, y, z).texture(animationTime - textureU, animationTime + halfSegmentY);
+        b.addVertex(maxX, y + segmentY, z).setUv(animationTime - textureU + halfSegmentZ, animationTime + halfSegmentY);
+        b.addVertex(maxX, y + segmentY, z + segmentZ).setUv(animationTime - textureU + halfSegmentZ, animationTime);
+        b.addVertex(maxX, y, z + segmentZ).setUv(animationTime - textureU, animationTime);
+        b.addVertex(maxX, y, z).setUv(animationTime - textureU, animationTime + halfSegmentY);
     }
 
     @Shadow
-    private @Nullable ClientWorld world;
+    private @Nullable ClientLevel level;
 
     @Shadow
-    private Frustum frustum;
+    private Frustum cullingFrustum;
 
     @Inject(
         method = "method_62216",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;draw()V",
+            target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V",
             shift = At.Shift.AFTER
         )
     )
     public void renderLockedLandmarkBorder(
-        Fog fog,
+        FogParameters fog,
         float tickDelta,
-        Vec3d cameraPos,
+        Vec3 cameraPos,
         int viewDistance,
         float farPlaneDistance,
         CallbackInfo ci
     ) {
-        if (world == null) {
+        if (level == null) {
             return;
         }
-        DimensionType dimensionType = DimensionType.findByWorld(world.getRegistryKey());
+        DimensionType dimensionType = DimensionType.findByWorld(level.dimension());
         if (dimensionType == null) {
             return;
         }
@@ -167,7 +177,7 @@ public abstract class WorldRendererMixin {
             if (lockedLandmarkBox.dimensionType() != dimensionType) {
                 continue;
             }
-            Box box = lockedLandmarkBox.box();
+            AABB box = lockedLandmarkBox.box();
 
             float minX = (float) box.minX;
             float minY = (float) box.minY;
@@ -177,7 +187,7 @@ public abstract class WorldRendererMixin {
             float maxZ = (float) box.maxZ;
 
             float boxPadding;
-            if (box.getLengthX() > 1.0f && box.getLengthY() > 1.0f && box.getLengthZ() > 1.0f) {
+            if (box.getXsize() > 1.0f && box.getYsize() > 1.0f && box.getZsize() > 1.0f) {
                 boxPadding = 0.5f;
             } else {
                 boxPadding = 0.001f;
@@ -200,12 +210,12 @@ public abstract class WorldRendererMixin {
                 continue;
             }
 
-            boolean isFloorVisible = frustum.intersectAab(minX, minY, minZ, maxX, minY, maxZ) < 0;
-            boolean isRoofVisible = frustum.intersectAab(minX, maxY, minZ, maxX, maxY, maxZ) < 0;
-            boolean isNorthWallVisible = frustum.intersectAab(minX, minY, minZ, maxX, maxY, minZ) < 0;
-            boolean isSouthWallVisible = frustum.intersectAab(minX, minY, maxZ, maxX, maxY, maxZ) < 0;
-            boolean isWestWallVisible = frustum.intersectAab(minX, minY, minZ, minX, maxY, maxZ) < 0;
-            boolean isEastWallVisible = frustum.intersectAab(maxX, minY, minZ, maxX, maxY, maxZ) < 0;
+            boolean isFloorVisible = cullingFrustum.cubeInFrustum(minX, minY, minZ, maxX, minY, maxZ) < 0;
+            boolean isRoofVisible = cullingFrustum.cubeInFrustum(minX, maxY, minZ, maxX, maxY, maxZ) < 0;
+            boolean isNorthWallVisible = cullingFrustum.cubeInFrustum(minX, minY, minZ, maxX, maxY, minZ) < 0;
+            boolean isSouthWallVisible = cullingFrustum.cubeInFrustum(minX, minY, maxZ, maxX, maxY, maxZ) < 0;
+            boolean isWestWallVisible = cullingFrustum.cubeInFrustum(minX, minY, minZ, minX, maxY, maxZ) < 0;
+            boolean isEastWallVisible = cullingFrustum.cubeInFrustum(maxX, minY, minZ, maxX, maxY, maxZ) < 0;
 
             if (!isFloorVisible &&
                 !isRoofVisible &&
@@ -235,20 +245,20 @@ public abstract class WorldRendererMixin {
             }
 
             RenderSystem.setShaderTexture(0, LOCKED_LANDMARK_BORDER_TEXTURE);
-            RenderLayer renderLayer = RenderLayer.getWorldBorder(MinecraftClient.isFabulousGraphicsOrBetter());
-            renderLayer.startDrawing();
-            float animationTime = (float) (Util.getMeasuringTimeMs() % LOCKED_LANDMARK_BORDER_ANIMATION_DURATION) /
+            RenderType renderLayer = RenderType.worldBorder(Minecraft.useShaderTransparency());
+            renderLayer.setupRenderState();
+            float animationTime = (float) (Util.getMillis() % LOCKED_LANDMARK_BORDER_ANIMATION_DURATION) /
                 LOCKED_LANDMARK_BORDER_ANIMATION_DURATION;
 
             RenderSystem.setShaderColor(
-                ColorHelper.getRedFloat(DesignCodePalette.IN_WORLD_RGB),
-                ColorHelper.getGreenFloat(DesignCodePalette.IN_WORLD_RGB),
-                ColorHelper.getBlueFloat(DesignCodePalette.IN_WORLD_RGB),
+                ARGB.redFloat(DesignCodePalette.IN_WORLD_RGB),
+                ARGB.greenFloat(DesignCodePalette.IN_WORLD_RGB),
+                ARGB.blueFloat(DesignCodePalette.IN_WORLD_RGB),
                 fadeInsideLockedLandmarkAlpha
             );
 
-            BufferBuilder bufferBuilder = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
+            BufferBuilder bufferBuilder = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
             if (isFloorVisible || isRoofVisible) {
                 for (float z = minZ; z < maxZ; ) {
@@ -350,11 +360,11 @@ public abstract class WorldRendererMixin {
                 }
             }
 
-            BuiltBuffer buffer = bufferBuilder.endNullable();
+            MeshData buffer = bufferBuilder.build();
             if (buffer != null) {
-                BufferRenderer.drawWithGlobalProgram(buffer);
+                BufferUploader.drawWithShader(buffer);
             }
-            renderLayer.endDrawing();
+            renderLayer.clearRenderState();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
             break;
         }

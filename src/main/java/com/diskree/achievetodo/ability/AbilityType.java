@@ -8,23 +8,35 @@ import com.diskree.achievetodo.client.gui.DesignCodePalette;
 import com.diskree.achievetodo.injection.extension.main.ArmorItemExtension;
 import com.diskree.achievetodo.injection.extension.main.MiningToolItemExtension;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.advancement.AdvancementEntry;
-import net.minecraft.advancement.PlacedAdvancement;
+import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.block.*;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FoodComponent;
-import net.minecraft.component.type.FoodComponents;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.item.*;
-import net.minecraft.item.equipment.ArmorMaterial;
-import net.minecraft.item.equipment.ArmorMaterials;
-import net.minecraft.item.equipment.EquipmentType;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.village.VillagerProfession;
-import net.minecraft.world.poi.PointOfInterestType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.food.Foods;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorMaterials;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndGatewayBlock;
+import net.minecraft.world.level.block.EndPortalBlock;
+import net.minecraft.world.level.block.NetherPortalBlock;
+import net.minecraft.world.level.block.Portal;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,73 +47,73 @@ import java.util.Locale;
 public enum AbilityType {
 
     VISION(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.ENDER_EYE),
-    EAT_SALMON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.SALMON),
-    EAT_COD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COD),
-    EAT_TROPICAL_FISH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.TROPICAL_FISH),
+    EAT_SALMON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.SALMON),
+    EAT_COD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COD),
+    EAT_TROPICAL_FISH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.TROPICAL_FISH),
     JUMP(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.SLIME_BLOCK),
     SWIM(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.HEART_OF_THE_SEA),
-    EAT_ROTTEN_FLESH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.ROTTEN_FLESH),
-    EAT_SPIDER_EYE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.SPIDER_EYE),
-    EAT_SWEET_BERRIES(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.SWEET_BERRIES),
+    EAT_ROTTEN_FLESH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.ROTTEN_FLESH),
+    EAT_SPIDER_EYE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.SPIDER_EYE),
+    EAT_SWEET_BERRIES(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.SWEET_BERRIES),
     OPEN_DOOR(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.PALE_OAK_DOOR),
-    EAT_GLOW_BERRIES(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.GLOW_BERRIES),
+    EAT_GLOW_BERRIES(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.GLOW_BERRIES),
     INTERACT_INSIDE_VILLAGE(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.VILLAGE),
     SLEEP(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.LIGHT_GRAY_BED),
-    EAT_POISONOUS_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.POISONOUS_POTATO),
+    EAT_POISONOUS_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.POISONOUS_POTATO),
     SNEAK(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.CHAINMAIL_LEGGINGS),
     SPRINT(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.CHAINMAIL_BOOTS),
     OPEN_INVENTORY(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.LIGHT_GRAY_BUNDLE),
     BREAK_BLOCKS(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.COBBLESTONE),
-    EAT_SUSPICIOUS_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.SUSPICIOUS_STEW),
+    EAT_SUSPICIOUS_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.SUSPICIOUS_STEW),
     USE_GOLDEN_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.GOLD),
     OPEN_CHEST(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CHEST),
-    EAT_CHICKEN(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.CHICKEN),
-    EAT_CARROT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.CARROT),
+    EAT_CHICKEN(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.CHICKEN),
+    EAT_CARROT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.CARROT),
     OPEN_CRAFTING_TABLE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CRAFTING_TABLE),
     EQUIP_GOLDEN_ARMOR(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, ArmorMaterials.GOLD),
     OPEN_BARREL(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.BARREL),
-    EAT_BEETROOT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.BEETROOT),
-    EAT_DRIED_KELP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.DRIED_KELP),
-    EAT_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.POTATO),
+    EAT_BEETROOT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.BEETROOT),
+    EAT_DRIED_KELP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.DRIED_KELP),
+    EAT_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.POTATO),
     OPEN_STONECUTTER(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.STONECUTTER),
     GET_INTO_BOAT(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.MAIN, Items.PALE_OAK_BOAT),
-    EAT_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.APPLE),
+    EAT_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.APPLE),
     INTERACT_INSIDE_SHIPWRECK(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.SHIPWRECK),
     USE_SHIELD(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, Items.SHIELD),
-    EAT_MELON_SLICE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.MELON_SLICE),
+    EAT_MELON_SLICE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.MELON_SLICE),
     INTERACT_INSIDE_RUINED_PORTAL(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.RUINED_PORTAL),
     OPEN_FURNACE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.FURNACE),
-    EAT_COOKIE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKIE),
+    EAT_COOKIE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKIE),
     INTERACT_INSIDE_BURIED_TREASURE(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.BURIED_TREASURE),
-    EAT_MUSHROOM_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.MUSHROOM_STEW),
-    EAT_BEETROOT_SOUP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.BEETROOT_SOUP),
+    EAT_MUSHROOM_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.MUSHROOM_STEW),
+    EAT_BEETROOT_SOUP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.BEETROOT_SOUP),
     PUT_IN_BUNDLE(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.MAIN, Items.BUNDLE),
-    EAT_RABBIT_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.RABBIT_STEW),
+    EAT_RABBIT_STEW(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.RABBIT_STEW),
     OPEN_TRAPDOOR(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.PALE_OAK_TRAPDOOR),
     USE_WOODEN_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.WOOD),
-    EAT_HONEY(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.HONEY_BOTTLE),
+    EAT_HONEY(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.HONEY_BOTTLE),
     INTERACT_INSIDE_IGLOO(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.IGLOO),
     USE_WATER_BUCKET(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.WATER_BUCKET),
-    EAT_MUTTON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.MUTTON),
+    EAT_MUTTON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.MUTTON),
     THROW_SNOWBALL(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.SNOWBALL),
     INTERACT_INSIDE_OCEAN_RUIN(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.OCEAN_RUIN),
     EQUIP_LEATHER_ARMOR(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, ArmorMaterials.LEATHER),
-    EAT_PUFFERFISH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.PUFFERFISH),
+    EAT_PUFFERFISH(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.PUFFERFISH),
     OPEN_FENCE_GATE(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.PALE_OAK_FENCE_GATE),
-    EAT_PUMPKIN_PIE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.PUMPKIN_PIE),
-    EAT_GOLDEN_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.GOLDEN_APPLE),
+    EAT_PUMPKIN_PIE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.PUMPKIN_PIE),
+    EAT_GOLDEN_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.GOLDEN_APPLE),
     USE_SHEARS(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.SHEARS),
     INTERACT_INSIDE_DESERT_PYRAMID(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.DESERT_PYRAMID),
     BREAK_BLOCKS_IN_NEGATIVE_Y(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.MAIN, Items.COBBLED_DEEPSLATE),
-    EAT_ENCHANTED_GOLDEN_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.ENCHANTED_GOLDEN_APPLE),
+    EAT_ENCHANTED_GOLDEN_APPLE(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.ENCHANTED_GOLDEN_APPLE),
     INTERACT_INSIDE_MINESHAFT(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.MINESHAFT),
     THROW_EGG(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.EGG),
     USE_STONE_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.STONE),
     OPEN_GRINDSTONE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.GRINDSTONE),
     SHOOT_CROSSBOW(AbilityUnlockedToastType.WEAPON, AbilitiesHierarchyLayerType.UPGRADE, Items.CROSSBOW),
-    EAT_RABBIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.RABBIT),
+    EAT_RABBIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.RABBIT),
     INTERACT_INSIDE_SWAMP_HUT(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.SWAMP_HUT),
-    EQUIP_CHAINMAIL_ARMOR(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, ArmorMaterials.CHAIN),
+    EQUIP_CHAINMAIL_ARMOR(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, ArmorMaterials.CHAINMAIL),
     OPEN_ANVIL(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.ANVIL),
     USE_FLINT_AND_STEEL(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.FLINT_AND_STEEL),
     IGNITE_TNT(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.TNT),
@@ -121,17 +133,17 @@ public enum AbilityType {
     THROW_ENDER_PEARL(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.ENDER_PEARL),
     USE_COMPOSTER(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.COMPOSTER),
     CHARGE_RESPAWN_ANCHOR(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.RESPAWN_ANCHOR),
-    EAT_BEEF(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.BEEF),
+    EAT_BEEF(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.BEEF),
     INTERACT_INSIDE_PILLAGER_OUTPOST(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.PILLAGER_OUTPOST),
     TRADE_WITH_MASON(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.MASON),
     USE_FISHING_ROD(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.FISHING_ROD),
-    EAT_PORKCHOP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.PORKCHOP),
+    EAT_PORKCHOP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.PORKCHOP),
     TRADE_WITH_CARTOGRAPHER(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.CARTOGRAPHER),
     INTERACT_INSIDE_MONUMENT(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.MONUMENT),
     USE_DIAMOND_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.DIAMOND),
     USE_CAULDRON(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CAULDRON),
     INTERACT_INSIDE_MONSTER_ROOM(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.MONSTER_ROOM),
-    EAT_BAKED_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.BAKED_POTATO),
+    EAT_BAKED_POTATO(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.BAKED_POTATO),
     OPEN_SMOKER(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.SMOKER),
     EQUIP_TURTLE_HELMET(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, Items.TURTLE_HELMET),
     INTERACT_INSIDE_TRAIL_RUINS(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.TRAIL_RUINS),
@@ -148,7 +160,7 @@ public enum AbilityType {
     ENTER_END(AbilityUnlockedToastType.PORTAL, AbilitiesHierarchyLayerType.UPGRADE, EndPortalBlock.class),
     OPEN_CARTOGRAPHY_TABLE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CARTOGRAPHY_TABLE),
     INTERACT_INSIDE_DESERT_WELL(AbilityUnlockedToastType.LANDMARK, AbilitiesHierarchyLayerType.LANDMARK, LandmarkType.DESERT_WELL),
-    EAT_COOKED_SALMON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_SALMON),
+    EAT_COOKED_SALMON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_SALMON),
     EQUIP_ELYTRA(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, Items.ELYTRA),
     TRADE_WITH_SHEPHERD(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.SHEPHERD),
     TRADE_WITH_BUTCHER(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.BUTCHER),
@@ -159,29 +171,29 @@ public enum AbilityType {
     USE_ENDER_EYE(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.ENDER_EYE),
     TELEPORT_OUTER_ISLANDS(AbilityUnlockedToastType.PORTAL, AbilitiesHierarchyLayerType.UPGRADE, EndGatewayBlock.class),
     USE_NETHERITE_TOOLS(AbilityUnlockedToastType.TOOL, AbilitiesHierarchyLayerType.UPGRADE, ToolMaterial.NETHERITE),
-    EAT_COOKED_COD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_COD),
+    EAT_COOKED_COD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_COD),
     TRADE_WITH_FARMER(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.FARMER),
     GLIDE_WITH_FIREWORKS(AbilityUnlockedToastType.ACTION, AbilitiesHierarchyLayerType.ACTIONS, Items.FIREWORK_ROCKET),
     TRADE_WITH_CLERIC(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.CLERIC),
     EQUIP_NETHERITE_ARMOR(AbilityUnlockedToastType.EQUIPMENT, AbilitiesHierarchyLayerType.UPGRADE, ArmorMaterials.NETHERITE),
     OPEN_BREWING_STAND(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.BREWING_STAND),
-    EAT_COOKED_RABBIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_RABBIT),
+    EAT_COOKED_RABBIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_RABBIT),
     PLACE_END_CRYSTAL(AbilityUnlockedToastType.ITEM, AbilitiesHierarchyLayerType.ACTIONS, Items.END_CRYSTAL),
     TRADE_WITH_FISHERMAN(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.FISHERMAN),
     OPEN_SMITHING_TABLE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.SMITHING_TABLE),
-    EAT_COOKED_CHICKEN(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_CHICKEN),
-    EAT_CHORUS_FRUIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.CHORUS_FRUIT),
+    EAT_COOKED_CHICKEN(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_CHICKEN),
+    EAT_CHORUS_FRUIT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.CHORUS_FRUIT),
     TRADE_WITH_FLETCHER(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.FLETCHER),
-    EAT_COOKED_MUTTON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_MUTTON),
+    EAT_COOKED_MUTTON(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_MUTTON),
     TRADE_WITH_ARMORER(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.ARMORER),
-    EAT_COOKED_PORKCHOP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_PORKCHOP),
-    EAT_BREAD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.BREAD),
+    EAT_COOKED_PORKCHOP(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_PORKCHOP),
+    EAT_BREAD(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.BREAD),
     TRADE_WITH_WEAPONSMITH(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.WEAPONSMITH),
-    EAT_COOKED_BEEF(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.COOKED_BEEF),
+    EAT_COOKED_BEEF(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.COOKED_BEEF),
     OPEN_LOOM(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.LOOM),
     USE_CAMPFIRE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.CAMPFIRE),
     OPEN_SHULKER_BOX(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.LIGHT_GRAY_SHULKER_BOX),
-    EAT_GOLDEN_CARROT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, FoodComponents.GOLDEN_CARROT),
+    EAT_GOLDEN_CARROT(AbilityUnlockedToastType.FOOD, AbilitiesHierarchyLayerType.FOOD, Foods.GOLDEN_CARROT),
     TRADE_WITH_TOOLSMITH(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.TOOLSMITH),
     TRADE_WITH_LIBRARIAN(AbilityUnlockedToastType.TRADING, AbilitiesHierarchyLayerType.TRADING, VillagerProfession.LIBRARIAN),
     OPEN_ENCHANTING_TABLE(AbilityUnlockedToastType.BLOCK, AbilitiesHierarchyLayerType.BLOCKS, Blocks.ENCHANTING_TABLE);
@@ -190,7 +202,7 @@ public enum AbilityType {
     private final AbilityUnlockedToastType unlockToastType;
     private final Item item;
     private final Block block;
-    private final FoodComponent foodComponent;
+    private final FoodProperties foodComponent;
     private final ToolMaterial toolMaterial;
     private final ArmorMaterial equipmentMaterial;
     private final Class<? extends Portal> portal;
@@ -205,7 +217,7 @@ public enum AbilityType {
         this(unlockToastType, hierarchyLayerType, null, null, block, null, null, null, null, null);
     }
 
-    AbilityType(AbilityUnlockedToastType unlockToastType, AbilitiesHierarchyLayerType hierarchyLayerType, FoodComponent foodComponent) {
+    AbilityType(AbilityUnlockedToastType unlockToastType, AbilitiesHierarchyLayerType hierarchyLayerType, FoodProperties foodComponent) {
         this(unlockToastType, hierarchyLayerType, null, foodComponent, null, null, null, null, null, null);
     }
 
@@ -233,7 +245,7 @@ public enum AbilityType {
         AbilityUnlockedToastType unlockToastType,
         AbilitiesHierarchyLayerType hierarchyLayerType,
         Item item,
-        FoodComponent foodComponent,
+        FoodProperties foodComponent,
         Block block,
         ToolMaterial toolMaterial,
         ArmorMaterial equipmentMaterial,
@@ -265,19 +277,19 @@ public enum AbilityType {
         return landmarkType;
     }
 
-    public Text buildUnlockProgressMessage(int leftCount) {
+    public Component buildUnlockProgressMessage(int leftCount) {
         return buildLockedMessagePrefix()
             .append(AchieveToDoClient.translate("ability.left_to_unlock", leftCount))
-            .formatted(DesignCodePalette.TEXT_COLOR);
+            .withStyle(DesignCodePalette.TEXT_COLOR);
     }
 
-    public Text buildPermanentlyLockedMessage() {
+    public Component buildPermanentlyLockedMessage() {
         return buildLockedMessagePrefix()
             .append(AchieveToDoClient.translate("ability.permanently_locked"))
-            .formatted(Formatting.RED);
+            .withStyle(ChatFormatting.RED);
     }
 
-    private MutableText buildLockedMessagePrefix() {
+    private MutableComponent buildLockedMessagePrefix() {
         return AchieveToDoClient.translate("ability." + getName() + ".locked_message")
             .append("." + (FabricLoader.getInstance().isModLoaded("multilineactionbar") ? "\n" : " "));
     }
@@ -294,13 +306,13 @@ public enum AbilityType {
             return block.asItem();
         }
         if (foodComponent != null) {
-            return Registries.ITEM.stream()
-                .filter(item -> item.getComponents().get(DataComponentTypes.FOOD) == foodComponent)
+            return BuiltInRegistries.ITEM.stream()
+                .filter(item -> item.components().get(DataComponents.FOOD) == foodComponent)
                 .findFirst()
                 .orElseThrow();
         }
         if (toolMaterial != null) {
-            return Registries.ITEM.stream()
+            return BuiltInRegistries.ITEM.stream()
                 .filter(item -> item instanceof PickaxeItem pickaxeItem &&
                     pickaxeItem instanceof MiningToolItemExtension miningToolItem &&
                     miningToolItem.achievetodo$getMaterial() == toolMaterial
@@ -309,9 +321,9 @@ public enum AbilityType {
                 .orElse(null);
         }
         if (equipmentMaterial != null) {
-            return Registries.ITEM.stream()
+            return BuiltInRegistries.ITEM.stream()
                 .filter(item -> item instanceof ArmorItemExtension armorItemExtension &&
-                    armorItemExtension.achievetodo$getEquipmentType() == EquipmentType.CHESTPLATE &&
+                    armorItemExtension.achievetodo$getEquipmentType() == ArmorType.CHESTPLATE &&
                     armorItemExtension.achievetodo$getMaterial() == equipmentMaterial
                 )
                 .findFirst()
@@ -326,9 +338,9 @@ public enum AbilityType {
             };
         }
         if (villager != null) {
-            PointOfInterestType poi = Registries.POINT_OF_INTEREST_TYPE.get(Identifier.ofVanilla(villager.id()));
-            if (poi != null && poi.blockStates() != null) {
-                List<BlockState> blockStates = new ArrayList<>(poi.blockStates());
+            PoiType poi = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getValue(ResourceLocation.withDefaultNamespace(villager.name()));
+            if (poi != null && poi.matchingStates() != null) {
+                List<BlockState> blockStates = new ArrayList<>(poi.matchingStates());
                 BlockState blockState = blockStates.getFirst();
                 if (blockState != null) {
                     return blockState.getBlock().asItem();
@@ -364,11 +376,11 @@ public enum AbilityType {
         throw new IllegalStateException("Ability " + this + " haven't icon!");
     }
 
-    public @NotNull Text getTitle() {
+    public @NotNull Component getTitle() {
         return AchieveToDoClient.translate("ability." + getName() + ".name");
     }
 
-    public @NotNull Text getDescription() {
+    public @NotNull Component getDescription() {
         return AchieveToDoClient.translate("ability." + getName() + ".description");
     }
 
@@ -450,15 +462,15 @@ public enum AbilityType {
         return null;
     }
 
-    public static AbilityType findByAdvancement(@NotNull PlacedAdvancement advancement) {
-        return findByAdvancement(advancement.getAdvancementEntry());
+    public static AbilityType findByAdvancement(@NotNull AdvancementNode advancement) {
+        return findByAdvancement(advancement.holder());
     }
 
-    public static AbilityType findByAdvancement(@NotNull AdvancementEntry advancement) {
+    public static AbilityType findByAdvancement(@NotNull AdvancementHolder advancement) {
         return findByAdvancement(advancement.id());
     }
 
-    public static @Nullable AbilityType findByAdvancement(Identifier advancementId) {
+    public static @Nullable AbilityType findByAdvancement(ResourceLocation advancementId) {
         if (advancementId == null || !BuildConfig.MOD_ID.equals(advancementId.getNamespace())) {
             return null;
         }
@@ -473,7 +485,7 @@ public enum AbilityType {
         if (stack == null) {
             return null;
         }
-        FoodComponent foodComponent = stack.get(DataComponentTypes.FOOD);
+        FoodProperties foodComponent = stack.get(DataComponents.FOOD);
         if (foodComponent == null) {
             return null;
         }

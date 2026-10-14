@@ -1,9 +1,9 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.injection.extension.main.SwordItemExtension;
-import net.minecraft.item.Item;
-import net.minecraft.item.SwordItem;
-import net.minecraft.item.ToolMaterial;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.ToolMaterial;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,7 +29,7 @@ public class SwordItemMixin implements SwordItemExtension {
         ToolMaterial material,
         float attackDamage,
         float attackSpeed,
-        Item.Settings settings,
+        Item.Properties settings,
         CallbackInfo ci
     ) {
         this.material = material;

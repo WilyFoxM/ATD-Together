@@ -3,8 +3,14 @@ package com.diskree.achievetodo.injection.mixin.client;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
 import net.minecraft.client.render.*;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.RenderType;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
@@ -22,30 +28,30 @@ public abstract class GameRendererMixin {
     private float blackOverlayAlpha = 0.0f;
 
     @Unique
-    private void drawBlackOverlay(@NotNull MatrixStack stack) {
-        VertexConsumerProvider.Immediate immediate = buffers.getEntityVertexConsumers();
-        Matrix4f matrix = stack.peek().getPositionMatrix();
-        VertexConsumer vertexConsumer = immediate.getBuffer(RenderLayer.getGui());
+    private void drawBlackOverlay(@NotNull PoseStack stack) {
+        MultiBufferSource.BufferSource immediate = renderBuffers.bufferSource();
+        Matrix4f matrix = stack.last().pose();
+        VertexConsumer vertexConsumer = immediate.getBuffer(RenderType.gui());
         int blackColor = (int) (blackOverlayAlpha * 255.0f) << 24;
-        vertexConsumer.vertex(matrix, -1.0f, -1.0f, -0.1f).color(blackColor);
-        vertexConsumer.vertex(matrix, 1.0f, -1.0f, -0.1f).color(blackColor);
-        vertexConsumer.vertex(matrix, 1.0f, 1.0f, -0.1f).color(blackColor);
-        vertexConsumer.vertex(matrix, -1.0f, 1.0f, -0.1f).color(blackColor);
-        immediate.draw();
+        vertexConsumer.addVertex(matrix, -1.0f, -1.0f, -0.1f).setColor(blackColor);
+        vertexConsumer.addVertex(matrix, 1.0f, -1.0f, -0.1f).setColor(blackColor);
+        vertexConsumer.addVertex(matrix, 1.0f, 1.0f, -0.1f).setColor(blackColor);
+        vertexConsumer.addVertex(matrix, -1.0f, 1.0f, -0.1f).setColor(blackColor);
+        immediate.endBatch();
     }
 
     @Shadow
     @Final
-    private BufferBuilderStorage buffers;
+    private RenderBuffers renderBuffers;
 
     @Shadow
     protected abstract void updateWorldIcon();
 
     @Inject(
-        method = "renderHand",
+        method = "renderItemInHand",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/option/GameOptions;getPerspective()Lnet/minecraft/client/option/Perspective;",
+            target = "Lnet/minecraft/client/Options;getCameraType()Lnet/minecraft/client/CameraType;",
             shift = At.Shift.BEFORE,
             ordinal = 1
         )
@@ -55,7 +61,7 @@ public abstract class GameRendererMixin {
         float tickDelta,
         Matrix4f matrix4f,
         CallbackInfo ci,
-        @Local @NotNull MatrixStack stack
+        @Local @NotNull PoseStack stack
     ) {
         if (AchieveToDoClient.isAbilityLocked(AbilityType.VISION)) {
             blackOverlayAlpha = 1.0f;
@@ -71,10 +77,10 @@ public abstract class GameRendererMixin {
     }
 
     @Inject(
-        method = "updateWorldIcon()V",
+        method = "tryTakeScreenshotIfNeeded()V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/util/Util;getMeasuringTimeMs()J",
+            target = "Lnet/minecraft/Util;getMillis()J",
             shift = At.Shift.AFTER
         ),
         cancellable = true

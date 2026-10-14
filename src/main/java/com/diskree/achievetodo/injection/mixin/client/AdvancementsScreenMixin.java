@@ -6,16 +6,21 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.advancement.*;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.advancement.AdvancementTab;
-import net.minecraft.client.gui.screen.advancement.AdvancementTabType;
-import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.AdvancementType;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.advancements.AdvancementTab;
+import net.minecraft.client.gui.screens.advancements.AdvancementTabType;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,12 +38,12 @@ import java.util.Optional;
 public abstract class AdvancementsScreenMixin extends Screen {
 
     @Unique
-    private final Identifier ADVANCEMENTS_TAB_MYSTIFIED_MASK_TEXTURE =
+    private final ResourceLocation ADVANCEMENTS_TAB_MYSTIFIED_MASK_TEXTURE =
         AchieveToDoMod.getIdentifier("advancements_tab_mystified_mask");
 
     @Unique
     private boolean isMystifiedTab(@NotNull AdvancementTab tab) {
-        Identifier advancementId = tab.getRoot().getAdvancementEntry().id();
+        ResourceLocation advancementId = tab.getRootNode().holder().id();
         for (AdvancementsTabType advancementsTabType : AdvancementsTabType.values()) {
             if (advancementsTabType != null && advancementsTabType.getMystifiedTabId().equals(advancementId)) {
                 return true;
@@ -53,7 +58,7 @@ public abstract class AdvancementsScreenMixin extends Screen {
 
     @Shadow
     @Final
-    private Map<AdvancementEntry, AdvancementTab> tabs;
+    private Map<AdvancementHolder, AdvancementTab> tabs;
 
     @Inject(
         method = "init",
@@ -64,32 +69,32 @@ public abstract class AdvancementsScreenMixin extends Screen {
         )
     )
     public void addLockedTabs(CallbackInfo ci) {
-        if (client == null) {
+        if (minecraft == null) {
             return;
         }
         AdvancementsScreen advancementsScreen = (AdvancementsScreen) (Object) this;
         for (AdvancementsTabType advancementsTabType : AdvancementsTabType.values()) {
-            AdvancementDisplay advancementDisplay = new AdvancementDisplay(
+            DisplayInfo advancementDisplay = new DisplayInfo(
                 new ItemStack(Items.AIR),
                 advancementsTabType.getMystifiedTabTooltipText(),
-                Text.empty(),
+                Component.empty(),
                 Optional.empty(),
-                AdvancementFrame.TASK,
+                AdvancementType.TASK,
                 false,
                 false,
                 false
             );
-            PlacedAdvancement placedAdvancement = new PlacedAdvancement(
+            AdvancementNode placedAdvancement = new AdvancementNode(
                 Advancement.Builder
-                    .createUntelemetered()
+                    .recipeAdvancement()
                     .display(advancementDisplay)
                     .build(advancementsTabType.getMystifiedTabId()),
                 null
             );
             tabs.put(
-                placedAdvancement.getAdvancementEntry(),
+                placedAdvancement.holder(),
                 new AdvancementTab(
-                    client,
+                    minecraft,
                     advancementsScreen,
                     advancementsTabType.getPosition(),
                     advancementsTabType.getOrder(),
@@ -101,13 +106,13 @@ public abstract class AdvancementsScreenMixin extends Screen {
     }
 
     @Inject(
-        method = "onRootAdded",
+        method = "onAddAdvancementRoot",
         at = @At(value = "HEAD")
     )
-    public void removeLockedTab(@NotNull PlacedAdvancement root, CallbackInfo ci) {
+    public void removeLockedTab(@NotNull AdvancementNode root, CallbackInfo ci) {
         AdvancementsTabType tab = AdvancementsTabType.findByAdvancement(root);
-        AdvancementEntry lockedRoot = null;
-        for (AdvancementEntry advancementEntry : tabs.keySet()) {
+        AdvancementHolder lockedRoot = null;
+        for (AdvancementHolder advancementEntry : tabs.keySet()) {
             if (tab != null && tab.getMystifiedTabId().equals(advancementEntry.id())) {
                 lockedRoot = advancementEntry;
                 break;
@@ -126,11 +131,11 @@ public abstract class AdvancementsScreenMixin extends Screen {
         )
     )
     public Collection<AdvancementTab> setAbilitiesTabOpenedByDefault(
-        Map<AdvancementEntry, AdvancementTab> tabs,
+        Map<AdvancementHolder, AdvancementTab> tabs,
         @NotNull Operation<Collection<AdvancementTab>> original
     ) {
         return original.call(tabs).stream().filter(tab ->
-            AdvancementsTabType.findByAdvancement(tab.getRoot()) == AdvancementsTabType.ABILITIES
+            AdvancementsTabType.findByAdvancement(tab.getRootNode()) == AdvancementsTabType.ABILITIES
         ).toList();
     }
 
@@ -138,7 +143,7 @@ public abstract class AdvancementsScreenMixin extends Screen {
         method = "mouseClicked",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screen/advancement/AdvancementTab;isClickOnTab(IIDD)Z"
+            target = "Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;isMouseOver(IIDD)Z"
         )
     )
     public boolean disallowClickOnLockedTab(
@@ -153,15 +158,15 @@ public abstract class AdvancementsScreenMixin extends Screen {
     }
 
     @WrapOperation(
-        method = "drawWindow",
+        method = "renderWindow",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screen/advancement/AdvancementTab;drawBackground(Lnet/minecraft/client/gui/DrawContext;IIZ)V"
+            target = "Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;drawTab(Lnet/minecraft/client/gui/GuiGraphics;IIZ)V"
         )
     )
     public void renderLockedTab(
         AdvancementTab tab,
-        DrawContext context,
+        GuiGraphics context,
         int x,
         int y,
         boolean selected,
@@ -169,12 +174,12 @@ public abstract class AdvancementsScreenMixin extends Screen {
     ) {
         boolean isMystifiedTab = isMystifiedTab(tab);
         if (isMystifiedTab) {
-            context.draw();
+            context.flush();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 0.3f);
-            int maskX = x + tab.getType().getTabX(tab.getIndex());
-            int maskY = y + tab.getType().getTabY(tab.getIndex());
+            int maskX = x + tab.getType().getX(tab.getIndex());
+            int maskY = y + tab.getType().getY(tab.getIndex());
             switch (tab.getType()) {
                 case AdvancementTabType.ABOVE:
                     maskX += 6;
@@ -192,8 +197,8 @@ public abstract class AdvancementsScreenMixin extends Screen {
                     maskX += 6;
                     maskY += 5;
             }
-            context.drawGuiTexture(
-                RenderLayer::getGuiTextured,
+            context.blitSprite(
+                RenderType::guiTextured,
                 ADVANCEMENTS_TAB_MYSTIFIED_MASK_TEXTURE,
                 maskX,
                 maskY,
@@ -203,7 +208,7 @@ public abstract class AdvancementsScreenMixin extends Screen {
         }
         original.call(tab, context, x, y, selected);
         if (isMystifiedTab) {
-            context.draw();
+            context.flush();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
             RenderSystem.disableBlend();
         }

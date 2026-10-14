@@ -1,13 +1,13 @@
 package com.diskree.achievetodo.tracking;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 
 public enum TrackedNearbyEntitiesType {
 
@@ -112,7 +112,7 @@ public enum TrackedNearbyEntitiesType {
         return entitiesCount;
     }
 
-    public static @Nullable TrackedNearbyEntitiesType findByAdvancement(@NotNull Identifier advancementId) {
+    public static @Nullable TrackedNearbyEntitiesType findByAdvancement(@NotNull ResourceLocation advancementId) {
         for (TrackedNearbyEntitiesType type : TrackedNearbyEntitiesType.values()) {
             if (advancementId.toString().equals(type.advancementId)) {
                 return type;

@@ -1,18 +1,18 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.injection.extension.main.MiningToolItemExtension;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.item.MiningToolItem;
-import net.minecraft.item.ToolMaterial;
-import net.minecraft.registry.tag.TagKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.DiggerItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.level.block.Block;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(MiningToolItem.class)
+@Mixin(DiggerItem.class)
 public class MiningToolItemMixin implements MiningToolItemExtension {
 
     @Unique
@@ -32,7 +32,7 @@ public class MiningToolItemMixin implements MiningToolItemExtension {
         TagKey<Block> effectiveBlocks,
         float attackDamage,
         float attackSpeed,
-        Item.Settings settings,
+        Item.Properties settings,
         CallbackInfo ci
     ) {
         this.material = material;

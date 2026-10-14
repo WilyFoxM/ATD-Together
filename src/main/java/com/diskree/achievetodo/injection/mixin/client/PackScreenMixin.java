@@ -2,8 +2,6 @@ package com.diskree.achievetodo.injection.mixin.client;
 
 import com.diskree.achievetodo.client.ExternalPack;
 import com.diskree.achievetodo.client.InternalPack;
-import net.minecraft.client.gui.screen.pack.PackScreen;
-import net.minecraft.client.gui.screen.pack.ResourcePackOrganizer;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,23 +9,25 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.client.gui.screens.packs.PackSelectionModel;
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 
-@Mixin(PackScreen.class)
+@Mixin(PackSelectionScreen.class)
 public class PackScreenMixin {
 
     @Redirect(
-        method = "updatePackList",
+        method = "updateList",
         at = @At(
             value = "INVOKE",
             target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V"
         )
     )
     public void hideExternalAndInternalPacks(
-        @NotNull Stream<ResourcePackOrganizer.Pack> packs,
-        Consumer<ResourcePackOrganizer.Pack> consumer
+        @NotNull Stream<PackSelectionModel.Entry> packs,
+        Consumer<PackSelectionModel.Entry> consumer
     ) {
         packs.filter(pack -> {
-            String name = pack.getName();
+            String name = pack.getId();
             for (ExternalPack externalPack : ExternalPack.values()) {
                 if (name.equals(externalPack.getDatapackName())) {
                     return false;

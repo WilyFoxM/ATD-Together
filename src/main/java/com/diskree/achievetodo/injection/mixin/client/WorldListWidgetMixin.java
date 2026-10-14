@@ -5,11 +5,11 @@ import com.diskree.achievetodo.client.Utils;
 import com.diskree.achievetodo.client.gui.ErrorScreen;
 import com.diskree.achievetodo.client.gui.ExternalPackDownloader;
 import com.diskree.achievetodo.server.Constants;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.client.gui.screen.world.WorldListWidget;
-import net.minecraft.util.WorldSavePath;
-import net.minecraft.world.level.storage.LevelStorage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Final;
@@ -28,47 +28,47 @@ import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.stream.Stream;
 
-@Mixin(WorldListWidget.WorldEntry.class)
+@Mixin(WorldSelectionList.WorldListEntry.class)
 public abstract class WorldListWidgetMixin {
 
     @Unique
     private void showUnknownError() {
-        client.setScreen(new ErrorScreen(screen, "error.unknown"));
+        minecraft.setScreen(new ErrorScreen(screen, "error.unknown"));
     }
 
     @Unique
     private void showIntegrityCheckFailed() {
-        client.setScreen(new ErrorScreen(screen, "error.integrity_check_failed"));
+        minecraft.setScreen(new ErrorScreen(screen, "error.integrity_check_failed"));
     }
 
     @Shadow
     @Final
-    LevelSummary level;
+    LevelSummary summary;
 
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @Shadow
     @Final
     private SelectWorldScreen screen;
 
     @Shadow
-    public abstract void play();
+    public abstract void joinWorld();
 
     @Inject(
-        method = "play",
+        method = "joinWorld",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/MinecraftClient;createIntegratedServerLoader()Lnet/minecraft/server/integrated/IntegratedServerLoader;",
+            target = "Lnet/minecraft/minecraft/Minecraft;createWorldOpenFlows()Lnet/minecraft/minecraft/gui/screens/worldselection/WorldOpenFlows;",
             shift = At.Shift.BEFORE
         ),
         cancellable = true
     )
     public void checkPacks(@NotNull CallbackInfo ci) {
         Path worldPacksDirectory;
-        try (LevelStorage.Session session = client.getLevelStorage().createSession(level.getName())) {
-            worldPacksDirectory = session.getDirectory(WorldSavePath.DATAPACKS);
+        try (LevelStorageSource.LevelStorageAccess session = minecraft.getLevelSource().validateAndCreateAccess(summary.getLevelId())) {
+            worldPacksDirectory = session.getLevelPath(LevelResource.DATAPACK_DIR);
         } catch (Exception e) {
             showUnknownError();
             ci.cancel();
@@ -109,7 +109,7 @@ public abstract class WorldListWidgetMixin {
             ci.cancel();
             return;
         }
-        Path globalPacksDirectory = new File(client.runDirectory, "datapacks").toPath();
+        Path globalPacksDirectory = new File(minecraft.gameDirectory, "datapacks").toPath();
         if (Files.notExists(globalPacksDirectory)) {
             try {
                 Files.createDirectory(globalPacksDirectory);
@@ -133,18 +133,18 @@ public abstract class WorldListWidgetMixin {
                     ci.cancel();
                     return;
                 }
-                play();
+                joinWorld();
                 ci.cancel();
                 continue;
             }
-            client.setScreen(new ExternalPackDownloader(screen, externalPack, isFileDownloaded -> {
+            minecraft.setScreen(new ExternalPackDownloader(screen, externalPack, isFileDownloaded -> {
                 if (isFileDownloaded) {
                     try {
                         Files.copy(globalPack, worldPack, StandardCopyOption.REPLACE_EXISTING);
                     } catch (IOException e) {
                         showUnknownError();
                     }
-                    play();
+                    joinWorld();
                 }
             }, true));
             ci.cancel();

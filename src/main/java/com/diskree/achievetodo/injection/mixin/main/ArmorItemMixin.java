@@ -1,10 +1,10 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.injection.extension.main.ArmorItemExtension;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.equipment.ArmorMaterial;
-import net.minecraft.item.equipment.EquipmentType;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ public class ArmorItemMixin implements ArmorItemExtension {
     private ArmorMaterial material;
 
     @Unique
-    private EquipmentType equipmentType;
+    private ArmorType equipmentType;
 
     @Override
     public ArmorMaterial achievetodo$getMaterial() {
@@ -26,7 +26,7 @@ public class ArmorItemMixin implements ArmorItemExtension {
     }
 
     @Override
-    public EquipmentType achievetodo$getEquipmentType() {
+    public ArmorType achievetodo$getEquipmentType() {
         return equipmentType;
     }
 
@@ -34,7 +34,7 @@ public class ArmorItemMixin implements ArmorItemExtension {
         method = "<init>",
         at = @At("TAIL")
     )
-    public void saveMaterial(ArmorMaterial material, EquipmentType type, Item.Settings settings, CallbackInfo ci) {
+    public void saveMaterial(ArmorMaterial material, ArmorType type, Item.Properties settings, CallbackInfo ci) {
         this.material = material;
         this.equipmentType = type;
     }

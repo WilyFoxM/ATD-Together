@@ -2,14 +2,14 @@ package com.diskree.achievetodo.injection.mixin.client;
 
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
-import net.minecraft.advancement.AdvancementEntry;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.toast.AdvancementToast;
-import net.minecraft.client.toast.ToastManager;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.client.gui.components.toasts.AdvancementToast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,11 +20,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class AdvancementToastMixin {
 
     @Unique
-    private static final Identifier ABILITY_UNLOCKED_NOTIFICATION_BACKGROUND_TEXTURE =
+    private static final ResourceLocation ABILITY_UNLOCKED_NOTIFICATION_BACKGROUND_TEXTURE =
         AchieveToDoMod.getIdentifier("ability_unlocked_notification_background");
 
     @Unique
-    private static final int ABILITY_UNLOCKED_NOTIFICATION_TITLE_COLOR = Colors.BLACK;
+    private static final int ABILITY_UNLOCKED_NOTIFICATION_TITLE_COLOR = CommonColors.BLACK;
 
     @Unique
     private static final int ABILITY_UNLOCKED_NOTIFICATION_SUBTITLE_COLOR = 0x725e3c;
@@ -36,37 +36,37 @@ public class AdvancementToastMixin {
         method = "<init>",
         at = @At(value = "TAIL")
     )
-    private void findAbility(AdvancementEntry advancement, CallbackInfo ci) {
+    private void findAbility(AdvancementHolder advancement, CallbackInfo ci) {
         abilityType = AbilityType.findByAdvancement(advancement);
     }
 
     @ModifyArg(
-        method = "draw",
+        method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;IIII)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/ResourceLocation;IIII)V",
             ordinal = 0
         ),
         index = 1
     )
-    private Identifier setCustomBackgroundTextureForAbilityUnlockedNotification(Identifier original) {
+    private ResourceLocation setCustomBackgroundTextureForAbilityUnlockedNotification(ResourceLocation original) {
         return abilityType != null ? ABILITY_UNLOCKED_NOTIFICATION_BACKGROUND_TEXTURE : original;
     }
 
     @ModifyArg(
-        method = "draw",
+        method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/DrawContext;drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)I"
+            target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)I"
         ),
         index = 1
     )
-    private Text setCustomTitleForAbilityUnlockedNotification(Text original) {
+    private Component setCustomTitleForAbilityUnlockedNotification(Component original) {
         return abilityType != null ? abilityType.getUnlockToastType().getToastTitle() : original;
     }
 
     @ModifyVariable(
-        method = "draw",
+        method = "render",
         at = @At(value = "STORE"),
         ordinal = 0
     )
@@ -75,10 +75,10 @@ public class AdvancementToastMixin {
     }
 
     @ModifyArg(
-        method = "draw",
+        method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/DrawContext;drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;IIIZ)I",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)I",
             ordinal = 0
         ),
         index = 4
@@ -88,7 +88,7 @@ public class AdvancementToastMixin {
     }
 
     @ModifyConstant(
-        method = "draw",
+        method = "render",
         constant = @Constant(intValue = 16777215)
     )
     private int setCustomTwoLineSubtitleColorForAbilityUnlockedNotification(int original) {
@@ -99,14 +99,14 @@ public class AdvancementToastMixin {
         method = "update",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/advancement/AdvancementDisplay;getFrame()Lnet/minecraft/advancement/AdvancementFrame;",
+            target = "Lnet/minecraft/advancements/DisplayInfo;getType()Lnet/minecraft/advancements/AdvancementType;",
             ordinal = 0
         )
     )
     private void playAbilityUnlockedSound(ToastManager manager, long time, CallbackInfo ci) {
         if (abilityType != null) {
-            manager.getClient().getSoundManager().play(
-                PositionedSoundInstance.master(SoundEvents.ENTITY_PLAYER_LEVELUP, 0.8f, 0.2f)
+            manager.getMinecraft().getSoundManager().play(
+                SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 0.8f, 0.2f)
             );
         }
     }

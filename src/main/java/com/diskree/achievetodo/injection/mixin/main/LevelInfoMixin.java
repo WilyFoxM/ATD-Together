@@ -14,7 +14,7 @@ import com.moandjiezana.toml.Toml;
 import com.mojang.serialization.Dynamic;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.world.level.LevelInfo;
+import net.minecraft.world.level.LevelSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,7 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-@Mixin(LevelInfo.class)
+@Mixin(LevelSettings.class)
 public abstract class LevelInfoMixin implements LevelInfoExtension {
 
     @Unique
@@ -138,11 +138,11 @@ public abstract class LevelInfoMixin implements LevelInfoExtension {
     }
 
     @ModifyReturnValue(
-        method = "fromDynamic",
+        method = "parse",
         at = @At("RETURN")
     )
-    private static LevelInfo readConfigName(
-        LevelInfo levelInfo,
+    private static LevelSettings readConfigName(
+        LevelSettings levelInfo,
         @Local(argsOnly = true) Dynamic<?> dynamic
     ) {
         if (levelInfo instanceof LevelInfoExtension levelInfoExtension) {
@@ -153,14 +153,14 @@ public abstract class LevelInfoMixin implements LevelInfoExtension {
 
     @ModifyReturnValue(
         method = {
-            "withGameMode",
+            "withGameType",
             "withDifficulty",
             "withDataConfiguration",
-            "withCopiedGameRules"
+            "copy"
         },
         at = @At("RETURN")
     )
-    private LevelInfo keepConfigNameOnRecreate(LevelInfo levelInfo) {
+    private LevelSettings keepConfigNameOnRecreate(LevelSettings levelInfo) {
         if (levelInfo instanceof LevelInfoExtension levelInfoExtension) {
             levelInfoExtension.achievetodo$setConfigName(configName);
         }
