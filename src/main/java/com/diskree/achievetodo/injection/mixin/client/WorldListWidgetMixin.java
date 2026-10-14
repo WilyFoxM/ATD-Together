@@ -6,7 +6,7 @@ import com.diskree.achievetodo.client.gui.ErrorScreen;
 import com.diskree.achievetodo.client.gui.ExternalPackDownloader;
 import com.diskree.achievetodo.server.Constants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -51,7 +51,7 @@ public abstract class WorldListWidgetMixin {
 
     @Shadow
     @Final
-    private SelectWorldScreen screen;
+    private Screen screen;
 
     @Shadow
     public abstract void joinWorld();
