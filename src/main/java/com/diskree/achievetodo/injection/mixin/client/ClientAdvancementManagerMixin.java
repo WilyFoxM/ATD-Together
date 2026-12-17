@@ -9,11 +9,21 @@ import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.client.multiplayer.ClientAdvancements;
 import org.jetbrains.annotations.NotNull;
+import com.diskree.achievetodo.client.render.TogetherHud;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ClientAdvancements.class)
 public class ClientAdvancementManagerMixin {
+
+    @WrapWithCondition(method = "update", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;addToast(Lnet/minecraft/client/gui/components/toasts/Toast;)V"))
+    private boolean together$avoidDuplicate(ToastManager manager, Toast toast, @Local AdvancementNode node) {
+        return !TogetherHud.replacesToast(node.holder());
+    }
 
     @WrapOperation(
         method = "update",

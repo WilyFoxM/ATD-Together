@@ -198,6 +198,11 @@ try:
     a.cmd('create Foxes')
     a.cmd('invite FoxBeta')
     token = re.search(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg)).group(1).decode()
+    b.cmd('decline ' + token)
+    b.cmd('accept ' + token)
+    assert len(save()['teams'][0]['members']) == 1
+    a.cmd('invite FoxBeta')
+    token = re.findall(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg))[-1].decode()
     b.cmd('accept ' + token)
     data = save()
     team = data['teams'][0]
@@ -212,6 +217,12 @@ try:
     save()
     for uid in [alpha, beta]:
         check(progress(uid), 'duo', 'ab')
+    channel = st("achievetodo:together_hud")
+    assert any(msg.startswith(channel + st("invite") + st("Foxes") + st("FoxAlpha")) for msg in b.msg)
+    for bot in (a, b):
+        assert any(msg.startswith(channel + st("join") + st("Foxes") + st("FoxBeta")) for msg in bot.msg)
+        assert any(msg.startswith(channel + st("progress") + st("Foxes") + st("FoxBeta")) and b"duo" in msg for msg in bot.msg)
+    print("PASS HUD invite, join and attributed achievement on both clients")
     paid('FoxAlpha', 0)
     paid('FoxBeta', 1)
     for (name, n) in [('FoxAlpha', 0), ('FoxBeta', 1)]:
@@ -249,6 +260,11 @@ try:
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
     data = save()
+    for bot in (a, b):
+        initial = next(msg for msg in bot.msg if msg.startswith(channel + st("progress")))
+        assert initial.startswith(channel + st("progress") + st("Owls") + st(""))
+        assert initial[-2] == 0 and initial[-1] >= 3, initial
+    print("PASS HUD restored immediately without replaying old notifications")
     for uid in [alpha, beta]:
         check(progress(uid), 'duo', 'ab')
         check(progress(uid), 'later', 'ab')

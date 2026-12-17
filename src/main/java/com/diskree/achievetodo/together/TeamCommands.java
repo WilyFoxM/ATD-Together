@@ -38,6 +38,14 @@ final class TeamCommands {
                 return reply(c, TeamService.Result.ok(text));
             }))
             .then(literal("invite").then(argument("player", EntityArgument.player()).executes(TeamCommands::invite)))
+            .then(literal("decline").then(argument("token", StringArgumentType.word()).executes(c -> {
+                UUID id = c.getSource().getPlayerOrException().getUUID();
+                Invite current = invites.get(id);
+                if (current == null || !current.token.toString().equals(word(c, "token")))
+                    return fail(c, "Приглашение недействительно.");
+                invites.remove(id);
+                return reply(c, TeamService.Result.ok(Palette.text("Приглашение отклонено.")));
+            })))
             .then(literal("accept").executes(c -> accept(c, null))
                 .then(argument("token", StringArgumentType.word()).executes(c -> accept(c, word(c,"token")))));
         var admin = literal("admin").requires(hasPermission(LEVEL_ADMINS))
@@ -116,10 +124,13 @@ final class TeamCommands {
         if (team.isFull() || teams().teamOf(target.getUUID()) != null) return fail(c, "Команда заполнена или игрок уже в команде.");
         var invite = new Invite(team.id(), UUID.randomUUID(), System.currentTimeMillis() + 300000L);
         invites.put(target.getUUID(), invite);
+        Together.notice(target, "invite", team, p);
         target.sendSystemMessage(Palette.info(Palette.teamTag(team.name())
             .append(Palette.text(" приглашает вас в команду. Приглашение действует 5 минут. Вступление заменит ваш прогресс командным. "))
             .append(Palette.accent("[Вступить]").withStyle(s -> s.withUnderlined(true)
-                .withClickEvent(new ClickEvent.RunCommand("/together accept " + invite.token))))));
+                .withClickEvent(new ClickEvent.RunCommand("/together accept " + invite.token))))
+            .append(Palette.muted("  [Отклонить]").withStyle(s -> s.withUnderlined(true)
+                .withClickEvent(new ClickEvent.RunCommand("/together decline " + invite.token))))));
         return reply(c, TeamService.Result.ok(Palette.text("Приглашение отправлено.")));
     }
 

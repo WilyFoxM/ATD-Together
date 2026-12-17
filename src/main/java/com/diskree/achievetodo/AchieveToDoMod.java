@@ -101,6 +101,7 @@ public class AchieveToDoMod implements ModInitializer {
     }
 
     private static void registerPayloads() {
+        PayloadTypeRegistry.clientboundPlay().register(TogetherHudPayload.ID, TogetherHudPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
             DemystifyAbilityPayload.ID,
             DemystifyAbilityPayload.CODEC

@@ -119,6 +119,7 @@ public class AchieveToDoClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         registerPayloads();
+        com.diskree.achievetodo.client.render.TogetherHud.register();
 
         HudElementRegistry.addFirst(AchieveToDoMod.getIdentifier("vision_overlay"), new VisionOverlay());
 

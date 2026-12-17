@@ -62,6 +62,10 @@ public final class TeamService {
 		store.index(player.getUUID(), team);
         store.names.put(player.getUUID(), player.getScoreboardName());
 		AdvancementSync.mirror(player, team);
+        for (UUID id : team.members()) {
+            ServerPlayer member = player.level().getServer().getPlayerList().getPlayer(id);
+            if (member != null) Together.notice(member, "join", team, player);
+        }
 		return Result.ok(Palette.text(player.getName().getString() + " вступает в ").append(Palette.teamTag(team.name()))
 			.append(Palette.text(". Прогресс синхронизирован.")));
 	}

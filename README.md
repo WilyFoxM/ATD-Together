@@ -14,6 +14,12 @@ Only the player completing the final criterion receives the advancement reward. 
 
 Progress is stored in the world under `atd-together/teams.json`. Back up existing worlds before testing. Multiplayer behavior is experimental.
 
+## HUD preview
+
+Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone, a join and an invite for 21 seconds. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
+
+Move the panel with `/atdhud left` or `/atdhud right`, resize with `/atdhud scale 100` (70–150), or hide the persistent panel with `/atdhud toggle`. Preferences persist in `config/atd-together-hud.properties`. Invitations have accept and decline actions in chat.
+
 ## Two-player integration test
 
 With JDK 25 on PATH or in JAVA_HOME and Python 3.10+, run `python tests/duo.py <fabric-server-directory>` after building. The prepared server directory must include `fabric-server-launch.jar`, an accepted `eula.txt`, Fabric API in `mods/` and BACAP in `world/datapacks/bacap.zip`. Use a single Together jar in `build/libs/`.

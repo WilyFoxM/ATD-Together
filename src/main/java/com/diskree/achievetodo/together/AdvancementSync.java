@@ -78,6 +78,9 @@ public final class AdvancementSync {
 		TeamStore store = Together.teams();
 		Team team = store.teamOf(player.getUUID());
 		if (team == null) {
+            if (player.getAdvancements().getOrStartProgress(holder).isDone()) {
+                Together.earned(player, player, holder.value().display().orElseThrow().title());
+            }
 			return;
 		}
 		String id = holder.id().toString();
@@ -90,6 +93,11 @@ public final class AdvancementSync {
 			silently(() -> mate.getAdvancements().award(holder, criterion));
 		}
 		if (!wasDone && isDone(team, holder)) {
+            var title = holder.value().display().orElseThrow().title();
+            Together.earned(player, player, title);
+            for (var mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
+                Together.earned(mate, player, title);
+            }
 			Together.LOGGER.info("Team {} completed {} (by {})", team.name(), id, player.getName().getString());
 		}
 	}
