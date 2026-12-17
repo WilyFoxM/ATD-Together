@@ -24,6 +24,13 @@ menu = '--menu' in sys.argv[2:]
 probe = '--probe' in sys.argv[2:]
 if probe:
     shutil.copy('build/probe/ability-probe.jar', root / 'mods')
+from datetime import datetime, timedelta, timezone
+schedule = root / 'world/atd-together/event.properties'
+schedule.parent.mkdir(parents=True)
+moscow = datetime.now(timezone(timedelta(hours=3)))
+def set_timer(start, end):
+    schedule.write_text(f'start={start:%Y-%m-%d %H:%M}\nend={end:%Y-%m-%d %H:%M}\n')
+set_timer(moscow - timedelta(minutes=5), moscow + timedelta(hours=48))
 packs = root / 'world/datapacks'
 packs.mkdir(parents=True)
 shutil.copy(src / 'world/datapacks/bacap.zip', packs)
@@ -110,6 +117,7 @@ class Bot:
         self.name = name
         self.views = queue.Queue()
         self.sequence, self.team_id = 0, ''
+        self.bars = []
         self.particles = 0
         self.tags = []
         self.lock_feedback = []
@@ -164,6 +172,8 @@ class Bot:
                         self.feedback_complete.set()
                     if menu and i == 24 and b.startswith(st('achievetodo:team_view')):
                         self.views.put(b[len(st('achievetodo:team_view')):])
+                    if i == 9:
+                        self.bars.append(b)
                     if i == 48:
                         self.particles += 1
                     if i == 45:
@@ -246,6 +256,15 @@ try:
     start()
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
+    def contains_bar(bot, text):
+        return any(text.encode() in msg for msg in bot.bars)
+    for bot in (a, b):
+        assert contains_bar(bot, '№1'), bot.bars
+    a.cmd('timer hide')
+    assert a.bars[-1][16] == 1 and not any(m[16] == 1 for m in b.bars)
+    a.cmd('timer show')
+    assert any(m[16] == 0 for m in a.bars[1:])
+    print('PASS native bossbar and per-player hide/show')
     # Protocol 777: grounded movement followed by Shift while SNEAK is still locked.
     a.send(33, bytes([1]))
     a.send(43, bytes([32]))
@@ -324,6 +343,8 @@ try:
     for bot in (a, b):
         assert any(msg.startswith(channel + st("join") + st("Foxes") + st("FoxBeta")) for msg in bot.msg)
         assert any(msg.startswith(channel + st("progress") + st("Foxes") + st("FoxBeta")) and b"duo" in msg for msg in bot.msg)
+    for bot in (a, b):
+        assert contains_bar(bot, '[Foxes]'), bot.bars
     print("PASS HUD invite, join and attributed achievement on both clients")
     paid('FoxAlpha', 0)
     paid('FoxBeta', 1)
@@ -390,6 +411,8 @@ try:
     save()
     for uid in (alpha, beta):
         assert progress(uid)['blazeandcave:mining/smokin_hot']['done']
+    assert contains_bar(b, '[Owls]')
+    b.cmd('timer hide')
     b.close()
     wait('FoxBeta lost connection', 5)
     grant('FoxAlpha', 'later')
@@ -399,6 +422,10 @@ try:
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
     data = save()
+    assert contains_bar(a, '[Owls]') and not b.bars, (a.bars,b.bars)
+    b.cmd('timer')
+    assert contains_bar(b, '[Owls]')
+    print('PASS timer preference and leader survived restart')
     for bot in (a, b):
         initial = next(msg for msg in bot.msg if msg.startswith(channel + st("progress")))
         assert initial.startswith(channel + st("progress") + st("Owls") + st(""))
@@ -468,5 +495,12 @@ try:
     cmd('together admin kick Atlas FoxBeta')
     assert not save()['teams']
     print('PASS admin add, leader leave, succession, admin kick, last member cleanup')
+    set_timer(moscow + timedelta(hours=2), moscow + timedelta(days=2))
+    cmd('together admin reloadtimer')
+    assert contains_bar(a, 'Старт')
+    set_timer(moscow - timedelta(hours=3), moscow - timedelta(hours=2))
+    cmd('together admin reloadtimer')
+    assert a.bars[-1][16] == b.bars[-1][16] == 1
+    print('PASS schedule reload, pre-start countdown, expired event hidden')
 finally:
     stop()

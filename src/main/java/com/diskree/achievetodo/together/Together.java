@@ -1,35 +1,50 @@
 package com.diskree.achievetodo.together;
 
 import com.diskree.achievetodo.AchieveToDoMod;
+import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
+import java.util.*;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
-import java.util.*;
-import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.chat.Component;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.MinecraftServer;
 
 public final class Together {
     static final Logger LOGGER = AchieveToDoMod.logger;
     private static TeamStore store;
-    private static final Set<UUID> dirty = new HashSet<>();
+    private static final Set<UUID> dirty = new LinkedHashSet<>();
+    private static EventBar event;
+
+    static EventBar event() {
+        return event;
+    }
 
     // A single advancement may cause a cascade of rewards in the same tick.
     private record Burst(String actor, Component title, int size) {}
+
     private static final Map<UUID, Burst> bursts = new HashMap<>();
 
     static void earned(ServerPlayer recipient, ServerPlayer actor, Component title) {
-        bursts.merge(recipient.getUUID(), new Burst(actor.getScoreboardName(), title, 1),
-            (prev, next) -> new Burst(prev.actor.equals(next.actor) ? prev.actor : "", title, prev.size + 1));
+        bursts.merge(
+                recipient.getUUID(),
+                new Burst(actor.getScoreboardName(), title, 1),
+                (prev, next) ->
+                        new Burst(
+                                prev.actor.equals(next.actor) ? prev.actor : "",
+                                title,
+                                prev.size + 1));
     }
 
     static void notice(ServerPlayer recipient, String kind, Team team, ServerPlayer actor) {
-        send(recipient, new TogetherHudPayload(kind, team.name(), actor.getScoreboardName(), Component.empty(), 0, 0));
+        send(
+                recipient,
+                new TogetherHudPayload(
+                        kind, team.name(), actor.getScoreboardName(), Component.empty(), 0, 0));
     }
 
     static void notifyMembers(MinecraftServer server, Team team, String kind, String actor) {
@@ -54,8 +69,20 @@ public final class Together {
     }
 
     private static void sparkleFor(ServerPlayer player, ServerPlayer viewer) {
-        player.level().sendParticles(viewer, ParticleTypes.TOTEM_OF_UNDYING, false, false,
-            player.getX(), player.getY() + 1.0, player.getZ(), 16, .38, .48, .38, .055);
+        player.level()
+                .sendParticles(
+                        viewer,
+                        ParticleTypes.TOTEM_OF_UNDYING,
+                        false,
+                        false,
+                        player.getX(),
+                        player.getY() + 1.0,
+                        player.getZ(),
+                        16,
+                        .38,
+                        .48,
+                        .38,
+                        .055);
     }
 
     private static void send(ServerPlayer recipient, TogetherHudPayload payload) {
@@ -63,16 +90,23 @@ public final class Together {
         ServerPlayNetworking.send(recipient, payload);
     }
 
-    static TeamStore teams() { return store; }
-    static void changed(ServerPlayer p) { dirty.add(p.getUUID()); }
+    static TeamStore teams() {
+        return store;
+    }
+
+    static void changed(ServerPlayer p) {
+        dirty.add(p.getUUID());
+    }
 
     public static void join(ServerPlayer p) {
         String name = p.getScoreboardName();
-        if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name))) store.markDirty();
+        if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name)))
+            store.markDirty();
         TeamService.onJoin(p);
         dirty.remove(p.getUUID());
         bursts.remove(p.getUUID());
         refresh(p);
+        event.join(p);
     }
 
     private static void refresh(ServerPlayer p) {
@@ -83,9 +117,15 @@ public final class Together {
             count = AdvancementSync.completedCount(server, team);
         } else {
             for (var holder : server.getAdvancements().getAllAdvancements()) {
-                if (AdvancementSync.isSynced(holder) && p.getAdvancements().getOrStartProgress(holder).isDone()) count++;
+                if (AdvancementSync.isSynced(holder)
+                        && p.getAdvancements().getOrStartProgress(holder).isDone()) count++;
             }
         }
+        if (store.standings.update(
+                team == null ? p.getUUID() : team.id(),
+                team == null ? p.getScoreboardName() : team.name(),
+                team == null,
+                count)) store.markDirty();
         boolean unlocked = AchieveToDoMod.getServer().setObtainedCount(p, count);
         Burst burst = bursts.remove(p.getUUID());
         if (burst != null && unlocked) sparkle(p, team);
@@ -94,19 +134,32 @@ public final class Together {
             store.markDirty();
             // Loading an old world or founding a team seeds the watermark silently.
             if (burst != null) {
-                var event = new TogetherHudPayload("milestone", team.name(), "", Component.empty(), 0, milestone);
+                var event =
+                        new TogetherHudPayload(
+                                "milestone", team.name(), "", Component.empty(), 0, milestone);
                 for (UUID id : team.members()) {
                     var member = server.getPlayerList().getPlayer(id);
                     if (member != null) send(member, event);
                 }
-                server.getPlayerList().broadcastSystemMessage(Palette.info(Palette.teamTag(team.name())
-                    .append(Palette.text(" достигла рубежа в ")).append(Palette.accent(Integer.toString(milestone)))
-                    .append(Palette.text(" достижений!"))), false);
+                server.getPlayerList()
+                        .broadcastSystemMessage(
+                                Palette.info(
+                                        Palette.teamTag(team.name())
+                                                .append(Palette.text(" достигла рубежа в "))
+                                                .append(Palette.accent(Integer.toString(milestone)))
+                                                .append(Palette.text(" достижений!"))),
+                                false);
             }
         }
-        send(p, new TogetherHudPayload("progress", team == null ? "" : team.name(),
-            burst == null ? "" : burst.actor, burst == null ? Component.empty() : burst.title,
-            burst == null ? 0 : burst.size, count));
+        send(
+                p,
+                new TogetherHudPayload(
+                        "progress",
+                        team == null ? "" : team.name(),
+                        burst == null ? "" : burst.actor,
+                        burst == null ? Component.empty() : burst.title,
+                        burst == null ? 0 : burst.size,
+                        count));
         var board = server.getScoreboard();
         String key = "atdt_" + (team == null ? p.getUUID() : team.id()).toString().substring(0, 11);
         var display = board.getPlayerTeam(key);
@@ -122,38 +175,57 @@ public final class Together {
         var previous = board.getPlayersTeam(p.getScoreboardName());
         if (previous != display) {
             board.addPlayerToTeam(p.getScoreboardName(), display);
-            if (previous != null && previous.getName().startsWith("atdt_") && previous.getPlayers().isEmpty())
-                board.removePlayerTeam(previous);
+            if (previous != null
+                    && previous.getName().startsWith("atdt_")
+                    && previous.getPlayers().isEmpty()) board.removePlayerTeam(previous);
         }
     }
 
     public static void register() {
         TeamMenu.register();
-        ServerLifecycleEvents.SERVER_STARTING.register(s ->
-            store = TeamStore.load(s.getWorldPath(LevelResource.ROOT).resolve("atd-together")));
-        ServerLifecycleEvents.BEFORE_SAVE.register((s, flush, force) -> {
-            if (flush) store.flush();
-            else store.saveIfDirty();
-        });
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
-            if (store != null) store.flush();
-            store = null;
-            dirty.clear();
-            bursts.clear();
-            TeamCommands.clear();
-        });
-        ServerTickEvents.END_SERVER_TICK.register(s -> {
-            store.poll();
-            if (dirty.isEmpty()) return;
-            var updates = Set.copyOf(dirty);
-            dirty.clear();
-            for (UUID id : updates) {
-                var player = s.getPlayerList().getPlayer(id);
-                if (player != null) refresh(player);
-                else bursts.remove(id);
-            }
-        });
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-            TeamCommands.register(dispatcher));
+        ServerLifecycleEvents.SERVER_STARTING.register(
+                s -> {
+                    var dir = s.getWorldPath(LevelResource.ROOT).resolve("atd-together");
+                    store = TeamStore.load(dir);
+                    event = new EventBar(s, store, dir.resolve("event.properties"));
+                });
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> event.start());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> event.disconnect(handler.player));
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register(
+                (old, player, alive) -> {
+                    event.disconnect(old);
+                    event.join(player);
+                });
+        ServerLifecycleEvents.BEFORE_SAVE.register(
+                (s, flush, force) -> {
+                    if (flush) store.flush();
+                    else store.saveIfDirty();
+                });
+        ServerLifecycleEvents.SERVER_STOPPED.register(
+                s -> {
+                    if (store != null) store.flush();
+                    event = null;
+                    store = null;
+                    dirty.clear();
+                    bursts.clear();
+                    TeamCommands.clear();
+                });
+        ServerTickEvents.END_SERVER_TICK.register(
+                s -> {
+                    store.poll();
+                    if (!dirty.isEmpty()) {
+                        var updates = List.copyOf(dirty);
+                        dirty.clear();
+                        for (UUID id : updates) {
+                            var player = s.getPlayerList().getPlayer(id);
+                            if (player != null) refresh(player);
+                            else bursts.remove(id);
+                        }
+                    }
+                    event.tick();
+                });
+        CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registry, environment) -> TeamCommands.register(dispatcher));
     }
 }

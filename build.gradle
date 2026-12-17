@@ -1,5 +1,17 @@
 plugins {
+    id 'com.diffplug.spotless' version '8.10.4'
     id 'net.fabricmc.fabric-loom' version "${loomVersion}"
+}
+
+spotless {
+    // Limit formatting churn in inherited ATD sources to files changed since adoption.
+    ratchetFrom '68fc8919cc57215ebc15961294d195a14edd79bf'
+    java {
+        target 'src/main/java/**/*.java', 'src/abilityProbe/java/**/*.java', 'tests/**/*.java'
+        googleJavaFormat('1.31.0').aosp()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
 
 def modId = project.modName.toLowerCase()
@@ -49,6 +61,17 @@ sourceSets {
         resources.exclude 'java/**', '.cache/**'
         java.srcDirs += ['src/main/generated/java']
     }
+}
+
+tasks.register('eventTest', JavaExec) {
+    group = 'verification'
+    classpath = files(sourceSets.abilityProbe.output, sourceSets.main.output)
+    mainClass = 'com.diskree.achievetodo.together.EventTest'
+    enableAssertions = true
+}
+
+tasks.named('check') {
+    dependsOn 'eventTest'
 }
 
 tasks.register('abilityProbeJar', Jar) {

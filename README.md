@@ -4,6 +4,25 @@ Fabric 26.3 team edition of [AchieveToDo](https://github.com/diskria-minecraft/a
 
 Build with JDK 25. Run `./gradlew runDatagen` first, then `./gradlew build`. Install Fabric API and BlazeandCave's Advancements Pack 1.21.1. Set `achievetodo-configName=normal` in server.properties before creating a world. Leave BACAP cooperative mode disabled.
 
+## Java formatting
+
+Use JDK 25 and a Git checkout containing commit `68fc891`. Spotless checks Java files changed since that baseline, including new sources and tests. Generated sources are excluded. Run `./gradlew spotlessApply` to format or `./gradlew spotlessCheck` to verify. The normal build runs the formatting check and `eventTest`.
+
+## Event countdown
+
+The server creates `<world>/atd-together/event.properties` with blank values. Set both dates in Moscow time (24-hour clock). For example, a 48-hour test uses
+
+```properties
+start=2026-12-18 00:12
+end=2026-12-20 00:12
+```
+
+Use `/together admin reloadtimer` after editing. Leave both entries blank to disable the bar. Invalid dates keep the previous running schedule. The countdown uses wall-clock time, including downtime. Before the event it shows time to start. During the event it shows time left and the top team or solo player. It disappears at the end. The schedule controls the display and announcements only. It never resets or locks advancement progress.
+
+Press **K** and choose **Таймер** or run `/together timer` to toggle your own bar. Explicit `/together timer hide` and `/together timer show` also work. The server remembers the preference by UUID. Hiding the bar leaves server announcements enabled.
+
+Standings use the same completed achievements as the HUD. A zero score does not qualify. Ties go to the first competitor to reach that score. The world save preserves tie order and offline scores. On migration, existing teams are seeded in save order and solo players are indexed on their next login. Historical tie times cannot be reconstructed.
+
 ## Team menu
 
 Press **K** in a world to open the team menu. The key can be changed in Controls. Solo players can create a team with a name of one to five Latin letters or respond to the latest invitation. A new invitation replaces the previous one. The menu shows live progress, the next ability and up to four members. Leaders can invite available players, rename the team, transfer leadership or remove a member. Joining, leaving, kicking and transferring leadership require confirmation in the menu.

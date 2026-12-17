@@ -1,5 +1,7 @@
 package com.diskree.achievetodo.client.render;
 
+import static com.diskree.achievetodo.client.render.TogetherHud.*;
+
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.TeamRequest.Action;
@@ -22,12 +24,23 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import static com.diskree.achievetodo.client.render.TogetherHud.*;
-
 final class TeamScreen extends Screen {
-    private enum Page { HOME, CREATE, RENAME, INVITATION, PLAYERS, MANAGE, MEMBER, CONFIRM }
+    private enum Page {
+        HOME,
+        CREATE,
+        RENAME,
+        INVITATION,
+        PLAYERS,
+        MANAGE,
+        MEMBER,
+        CONFIRM
+    }
+
     private static final int WIDTH = 300, HEIGHT = 214;
-    private static final int GREEN = 0xff9edb8a, RED = 0xffff8777, LINE = 0xff55463c, INSET = 0xff201c1e;
+    private static final int GREEN = 0xff9edb8a,
+            RED = 0xffff8777,
+            LINE = 0xff55463c,
+            INSET = 0xff201c1e;
     private static final int MANAGE_ROW = 74, ROW_STEP = 25;
     private static KeyMapping open;
     private static int sequence;
@@ -46,26 +59,48 @@ final class TeamScreen extends Screen {
     private int color = MUTED;
 
     static void register() {
-        open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.achievetodo.team_menu",
-            InputConstants.KEY_K, KeyMapping.Category.MISC));
-        ClientPlayNetworking.registerGlobalReceiver(TeamView.ID, (msg, ctx) -> ctx.client().execute(() -> {
-            if (ctx.client().gui.screen() instanceof TeamScreen screen) screen.receive(msg);
-        }));
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (open.consumeClick()) {
-                if (client.player != null && client.gui.screen() == null && client.gui.overlay() == null)
-                    client.gui.setScreen(new TeamScreen());
-            }
-        });
+        open =
+                KeyMappingHelper.registerKeyMapping(
+                        new KeyMapping(
+                                "key.achievetodo.team_menu",
+                                InputConstants.KEY_K,
+                                KeyMapping.Category.MISC));
+        ClientPlayNetworking.registerGlobalReceiver(
+                TeamView.ID,
+                (msg, ctx) ->
+                        ctx.client()
+                                .execute(
+                                        () -> {
+                                            if (ctx.client().gui.screen()
+                                                    instanceof TeamScreen screen)
+                                                screen.receive(msg);
+                                        }));
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> {
+                    while (open.consumeClick()) {
+                        if (client.player != null
+                                && client.gui.screen() == null
+                                && client.gui.overlay() == null)
+                            client.gui.setScreen(new TeamScreen());
+                    }
+                });
     }
 
     private TeamScreen() {
         super(Component.translatable("key.achievetodo.team_menu"));
     }
 
-    private boolean joined() { return view != null && !view.teamId().isEmpty(); }
-    private boolean self(Person p) { return minecraft.player != null && p.id().equals(minecraft.player.getUUID()); }
-    private boolean leader() { return view.members().stream().anyMatch(p -> self(p) && p.leader()); }
+    private boolean joined() {
+        return view != null && !view.teamId().isEmpty();
+    }
+
+    private boolean self(Person p) {
+        return minecraft.player != null && p.id().equals(minecraft.player.getUUID());
+    }
+
+    private boolean leader() {
+        return view.members().stream().anyMatch(p -> self(p) && p.leader());
+    }
 
     private void send(Action action, String value) {
         ticks = 0;
@@ -76,7 +111,8 @@ final class TeamScreen extends Screen {
         }
         pending = ++sequence;
         sent = action;
-        ClientPlayNetworking.send(new TeamRequest(pending, action, joined() ? view.teamId() : "", value));
+        ClientPlayNetworking.send(
+                new TeamRequest(pending, action, joined() ? view.teamId() : "", value));
     }
 
     private boolean changing() {
@@ -85,8 +121,11 @@ final class TeamScreen extends Screen {
 
     private void receive(TeamView next) {
         if (next.sequence() != pending) return;
-        boolean changed = view == null || !view.teamId().equals(next.teamId()) ||
-            !view.members().equals(next.members()) || !view.name().equals(next.name());
+        boolean changed =
+                view == null
+                        || !view.teamId().equals(next.teamId())
+                        || !view.members().equals(next.members())
+                        || !view.name().equals(next.name());
         boolean newInvite = view != null && !view.token().equals(next.token());
         boolean redraw = changed || newInvite || !view.candidates().equals(next.candidates());
         boolean submitted = changing();
@@ -97,7 +136,8 @@ final class TeamScreen extends Screen {
             color = next.ok() ? GREEN : RED;
         }
         // Never reuse a confirmation for a replacement invitation.
-        boolean reviewingInvite = page == Page.INVITATION || (page == Page.CONFIRM && confirmation == Action.ACCEPT);
+        boolean reviewingInvite =
+                page == Page.INVITATION || (page == Page.CONFIRM && confirmation == Action.ACCEPT);
         if (changed || (submitted && next.ok()) || (reviewingInvite && newInvite)) {
             page = Page.HOME;
             offset = 0;
@@ -105,9 +145,13 @@ final class TeamScreen extends Screen {
         if (redraw || submitted) rebuildWidgets();
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
 
-    @Override public void tick() {
+    @Override
+    public void tick() {
         if (++ticks >= 160 && pending != 0) {
             pending = 0;
             status = "Сервер не ответил. Обновляем данные…";
@@ -115,24 +159,33 @@ final class TeamScreen extends Screen {
             page = Page.HOME;
             rebuildWidgets();
         }
-        if (pending == 0 && ticks >= 60 && (page == Page.HOME || page == Page.PLAYERS || page == Page.INVITATION
-            || page == Page.MANAGE || page == Page.MEMBER || page == Page.CONFIRM))
+        if (pending == 0
+                && ticks >= 60
+                && (page == Page.HOME
+                        || page == Page.PLAYERS
+                        || page == Page.INVITATION
+                        || page == Page.MANAGE
+                        || page == Page.MEMBER
+                        || page == Page.CONFIRM))
             send(page == Page.PLAYERS ? Action.PLAYERS : Action.VIEW, "");
     }
 
     private void back() {
-        navigate(switch (page) {
-            case MEMBER, RENAME -> Page.MANAGE;
-            case CONFIRM -> switch (confirmation) {
-                case ACCEPT -> Page.INVITATION;
-                case LEAVE -> Page.MANAGE;
-                default -> Page.MEMBER;
-            };
-            default -> Page.HOME;
-        });
+        navigate(
+                switch (page) {
+                    case MEMBER, RENAME -> Page.MANAGE;
+                    case CONFIRM ->
+                            switch (confirmation) {
+                                case ACCEPT -> Page.INVITATION;
+                                case LEAVE -> Page.MANAGE;
+                                default -> Page.MEMBER;
+                            };
+                    default -> Page.HOME;
+                });
     }
 
-    @Override public boolean keyPressed(KeyEvent event) {
+    @Override
+    public boolean keyPressed(KeyEvent event) {
         if (event.isEscape() && page != Page.HOME) {
             back();
             return true;
@@ -159,15 +212,20 @@ final class TeamScreen extends Screen {
         navigate(Page.CONFIRM);
     }
 
-    private int scaled(int units) { return Math.round(units * scale); }
+    private int scaled(int units) {
+        return Math.round(units * scale);
+    }
 
-    @Override protected void init() {
+    @Override
+    protected void init() {
         scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 12f) / HEIGHT));
         x = (width - scaled(WIDTH)) / 2;
         y = (height - scaled(HEIGHT)) / 2;
         input = null;
-        addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose())
-            .bounds(x + scaled(270), y + scaled(10), scaled(20), scaled(20)).build());
+        addRenderableWidget(
+                Button.builder(Component.literal("×"), b -> onClose())
+                        .bounds(x + scaled(270), y + scaled(10), scaled(20), scaled(20))
+                        .build());
         if (view == null) {
             if (pending == 0) send(Action.VIEW, "");
             return;
@@ -175,29 +233,71 @@ final class TeamScreen extends Screen {
         if (page != Page.HOME) button(153, 154, 136, "Назад", false, this::back);
         switch (page) {
             case HOME -> {
+                button(
+                        132,
+                        9,
+                        50,
+                        "Таймер",
+                        false,
+                        () -> {
+                            var connection = minecraft.getConnection();
+                            if (connection != null) connection.sendCommand("together timer");
+                            onClose();
+                        });
                 if (joined()) {
                     boolean full = view.members().size() >= Team.MAX_MEMBERS;
-                    button(11, 154, 136, full ? "Команда полна" : "Пригласить", true,
-                        () -> navigate(Page.PLAYERS)).active = leader() && !full;
+                    button(
+                                            11,
+                                            154,
+                                            136,
+                                            full ? "Команда полна" : "Пригласить",
+                                            true,
+                                            () -> navigate(Page.PLAYERS))
+                                    .active =
+                            leader() && !full;
                     button(153, 154, 136, "Управление", false, () -> navigate(Page.MANAGE));
                 } else {
                     button(11, 154, 136, "Создать команду", true, () -> navigate(Page.CREATE));
                     boolean invited = !view.token().isEmpty();
-                    button(153, 154, 136, invited ? "Приглашения (1)" : "Приглашения (0)", false,
-                        () -> navigate(Page.INVITATION)).active = invited;
+                    button(
+                                            153,
+                                            154,
+                                            136,
+                                            invited ? "Приглашения (1)" : "Приглашения (0)",
+                                            false,
+                                            () -> navigate(Page.INVITATION))
+                                    .active =
+                            invited;
                 }
             }
             case CREATE, RENAME -> {
-                input = addRenderableWidget(new EditBox(font, x + scaled(65), y + scaled(79),
-                    scaled(170), scaled(21), Component.literal("Название команды")));
+                input =
+                        addRenderableWidget(
+                                new EditBox(
+                                        font,
+                                        x + scaled(65),
+                                        y + scaled(79),
+                                        scaled(170),
+                                        scaled(21),
+                                        Component.literal("Название команды")));
                 input.setMaxLength(5);
                 input.setValue(draft);
-                var submit = button(11, 154, 136, page == Page.CREATE ? "Создать" : "Сохранить", true,
-                    () -> send(page == Page.CREATE ? Action.CREATE : Action.RENAME, draft));
-                input.setResponder(value -> {
-                    draft = value;
-                    submit.active = value.matches("[a-zA-Z]{1,5}");
-                });
+                var submit =
+                        button(
+                                11,
+                                154,
+                                136,
+                                page == Page.CREATE ? "Создать" : "Сохранить",
+                                true,
+                                () ->
+                                        send(
+                                                page == Page.CREATE ? Action.CREATE : Action.RENAME,
+                                                draft));
+                input.setResponder(
+                        value -> {
+                            draft = value;
+                            submit.active = value.matches("[a-zA-Z]{1,5}");
+                        });
                 submit.active = draft.matches("[a-zA-Z]{1,5}");
                 setInitialFocus(input);
             }
@@ -210,8 +310,13 @@ final class TeamScreen extends Screen {
                 if (offset >= size) offset = 0;
                 for (int i = offset; i < Math.min(offset + 4, size); i++) {
                     var p = view.candidates().get(i);
-                    button(181, 44 + (i - offset) * 26, 106, "Пригласить", true,
-                        () -> send(Action.INVITE, p.id().toString()));
+                    button(
+                            181,
+                            44 + (i - offset) * 26,
+                            106,
+                            "Пригласить",
+                            true,
+                            () -> send(Action.INVITE, p.id().toString()));
                 }
                 if (size > 4) {
                     button(11, 154, 61, "<", false, () -> shift(-4)).active = offset > 0;
@@ -222,12 +327,19 @@ final class TeamScreen extends Screen {
                 if (leader()) {
                     button(11, MANAGE_ROW, 136, "Переименовать", true, () -> navigate(Page.RENAME));
                     int row = 0;
-                    for (var p : view.members()) if (!self(p)) {
-                        button(153, MANAGE_ROW + row++ * ROW_STEP, 136, fit(font, p.name(), 124), false, () -> {
-                            selected = p;
-                            navigate(Page.MEMBER);
-                        });
-                    }
+                    for (var p : view.members())
+                        if (!self(p)) {
+                            button(
+                                    153,
+                                    MANAGE_ROW + row++ * ROW_STEP,
+                                    136,
+                                    fit(font, p.name(), 124),
+                                    false,
+                                    () -> {
+                                        selected = p;
+                                        navigate(Page.MEMBER);
+                                    });
+                        }
                 }
                 button(11, 154, 136, "Выйти из команды", false, () -> confirm(Action.LEAVE));
             }
@@ -235,12 +347,21 @@ final class TeamScreen extends Screen {
                 button(11, 87, 136, "Передать лидерство", true, () -> confirm(Action.TRANSFER));
                 button(153, 87, 136, "Исключить", false, () -> confirm(Action.KICK));
             }
-            case CONFIRM -> button(11, 154, 136, "Подтвердить", true, () -> send(confirmation,
-                switch (confirmation) {
-                    case ACCEPT -> view.token();
-                    case LEAVE -> "";
-                    default -> selected.id().toString();
-                }));
+            case CONFIRM ->
+                    button(
+                            11,
+                            154,
+                            136,
+                            "Подтвердить",
+                            true,
+                            () ->
+                                    send(
+                                            confirmation,
+                                            switch (confirmation) {
+                                                case ACCEPT -> view.token();
+                                                case LEAVE -> "";
+                                                default -> selected.id().toString();
+                                            }));
         }
     }
 
@@ -250,25 +371,35 @@ final class TeamScreen extends Screen {
     }
 
     private Button button(int left, int top, int w, String label, boolean primary, Runnable press) {
-        return addRenderableWidget(new Button(x + scaled(left), y + scaled(top), scaled(w), scaled(22),
-            Component.literal(label), b -> { if (!changing()) press.run(); }, supplier -> supplier.get()) {
-            @Override
-            protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-                g.pose().pushMatrix();
-                g.pose().translate(getX(), getY());
-                g.pose().scale(scale, scale);
-                boolean gold = active && primary;
-                boolean hover = active && isHoveredOrFocused();
-                int edge = !active ? LINE : hover ? TEXT : gold ? GOLD : 0xff897565;
-                int amber = hover ? 0xff975415 : 0xff80400e;
-                g.fill(0, 0, w, 22, 0xff141214);
-                g.fill(1, 1, w - 1, 20, edge);
-                g.fill(2, 2, w - 2, 19, !active ? INSET : gold ? amber : 0xff43393a);
-                int labelX = (w - font.width(getMessage())) / 2;
-                g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
-                g.pose().popMatrix();
-            }
-        });
+        return addRenderableWidget(
+                new Button(
+                        x + scaled(left),
+                        y + scaled(top),
+                        scaled(w),
+                        scaled(22),
+                        Component.literal(label),
+                        b -> {
+                            if (!changing()) press.run();
+                        },
+                        supplier -> supplier.get()) {
+                    @Override
+                    protected void extractContents(
+                            GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+                        g.pose().pushMatrix();
+                        g.pose().translate(getX(), getY());
+                        g.pose().scale(scale, scale);
+                        boolean gold = active && primary;
+                        boolean hover = active && isHoveredOrFocused();
+                        int edge = !active ? LINE : hover ? TEXT : gold ? GOLD : 0xff897565;
+                        int amber = hover ? 0xff975415 : 0xff80400e;
+                        g.fill(0, 0, w, 22, 0xff141214);
+                        g.fill(1, 1, w - 1, 20, edge);
+                        g.fill(2, 2, w - 2, 19, !active ? INSET : gold ? amber : 0xff43393a);
+                        int labelX = (w - font.width(getMessage())) / 2;
+                        g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
+                        g.pose().popMatrix();
+                    }
+                });
     }
 
     private String heading() {
@@ -284,7 +415,8 @@ final class TeamScreen extends Screen {
         };
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
@@ -292,9 +424,13 @@ final class TeamScreen extends Screen {
         g.fill(3, 3, 297, 38, INSET);
         g.fill(3, 38, 297, 39, LINE);
         if (joined()) fox(g, 13, 12);
-        else if (minecraft.player != null) PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 13, 12, 16);
+        else if (minecraft.player != null)
+            PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 13, 12, 16);
         g.text(font, fit(font, heading(), 210), 37, 10, GOLD);
-        String subtitle = joined() ? (page == Page.HOME ? "Ваша команда" : "Команда · " + view.name()) : "Личный прогресс";
+        String subtitle =
+                joined()
+                        ? (page == Page.HOME ? "Ваша команда" : "Команда · " + view.name())
+                        : "Личный прогресс";
         g.text(font, subtitle, 37, 22, MUTED);
         if (view != null) drawPage(g);
         String feedback = changing() || (view == null && pending != 0) ? "Загрузка…" : status;
@@ -310,8 +446,13 @@ final class TeamScreen extends Screen {
     private void drawPage(GuiGraphicsExtractor g) {
         switch (page) {
             case HOME -> {
-                String online = joined() ? view.members().stream().filter(Person::online).count()
-                    + " из " + view.members().size() + " в сети" : "Соло";
+                String online =
+                        joined()
+                                ? view.members().stream().filter(Person::online).count()
+                                        + " из "
+                                        + view.members().size()
+                                        + " в сети"
+                                : "Соло";
                 g.text(font, online, 260 - font.width(online), 16, joined() ? GREEN : TEXT);
                 g.fill(148, 49, 149, 144, LINE);
                 progress(g);
@@ -321,10 +462,19 @@ final class TeamScreen extends Screen {
                     for (var p : view.members()) {
                         int t = 62 + 22 * row++;
                         face(g, p, 160, t + 2);
-                        g.text(font, fit(font, p.name(), 95), 182, t + 1, p.online() ? TEXT : MUTED);
+                        g.text(
+                                font,
+                                fit(font, p.name(), 95),
+                                182,
+                                t + 1,
+                                p.online() ? TEXT : MUTED);
                         String role = p.leader() ? "Лидер" : "Участник";
-                        g.text(font, role + (self(p) ? " · вы" : p.online() ? "" : " · офлайн"),
-                            182, t + 11, p.leader() ? GOLD : MUTED);
+                        g.text(
+                                font,
+                                role + (self(p) ? " · вы" : p.online() ? "" : " · офлайн"),
+                                182,
+                                t + 11,
+                                p.leader() ? GOLD : MUTED);
                         g.fill(281, t + 8, 286, t + 13, p.online() ? GREEN : 0xff887e78);
                     }
                 } else {
@@ -343,14 +493,21 @@ final class TeamScreen extends Screen {
             }
             case CREATE, RENAME -> {
                 line(g, 56, "От 1 до 5 латинских букв", TEXT);
-                line(g, 117, page == Page.CREATE ? "Ваши достижения сохранятся" : "Прогресс команды сохранится", MUTED);
+                line(
+                        g,
+                        117,
+                        page == Page.CREATE
+                                ? "Ваши достижения сохранятся"
+                                : "Прогресс команды сохранится",
+                        MUTED);
             }
             case INVITATION -> {
                 line(g, 57, "Вас приглашает " + view.inviter(), GOLD);
                 line(g, 78, "Ваш прогресс заменится командным.", TEXT);
             }
             case PLAYERS -> {
-                if (view.candidates().isEmpty()) line(g, 90, pending == 0 ? "Нет доступных игроков" : "Загрузка…", MUTED);
+                if (view.candidates().isEmpty())
+                    line(g, 90, pending == 0 ? "Нет доступных игроков" : "Загрузка…", MUTED);
                 for (int i = offset; i < Math.min(offset + 4, view.candidates().size()); i++) {
                     var p = view.candidates().get(i);
                     int t = 47 + (i - offset) * 26;
@@ -364,7 +521,12 @@ final class TeamScreen extends Screen {
                     g.centeredText(font, "Команда", 79, 46, GOLD);
                     g.centeredText(font, "Участники", 221, 46, GOLD);
                     g.centeredText(font, "Вы лидер команды", 79, 59, MUTED);
-                    g.centeredText(font, view.members().size() == 1 ? "Только вы" : "Выберите игрока", 221, 59, MUTED);
+                    g.centeredText(
+                            font,
+                            view.members().size() == 1 ? "Только вы" : "Выберите игрока",
+                            221,
+                            59,
+                            MUTED);
                 } else line(g, 87, "Составом управляет лидер команды", MUTED);
             }
             case MEMBER -> line(g, 59, selected.online() ? "В сети" : "Не в сети", MUTED);
@@ -380,12 +542,26 @@ final class TeamScreen extends Screen {
                     }
                     case LEAVE, KICK -> {
                         boolean leave = confirmation == Action.LEAVE;
-                        line(g, 54, leave ? "Выйти из команды?" : "Исключить " + selected.name() + "?", GOLD);
-                        line(g, 77, leave ? "Ваш прогресс сбросится." : "Прогресс игрока сбросится.", RED);
+                        line(
+                                g,
+                                54,
+                                leave ? "Выйти из команды?" : "Исключить " + selected.name() + "?",
+                                GOLD);
+                        line(
+                                g,
+                                77,
+                                leave ? "Ваш прогресс сбросится." : "Прогресс игрока сбросится.",
+                                RED);
                         line(g, 94, "После выхода час нельзя вступать в команды", TEXT);
                         line(g, 106, "или создавать свою.", TEXT);
-                        if (leave && leader()) line(g, 128, view.members().size() == 1 ?
-                            "Пустая команда будет распущена." : "Лидерство перейдёт старшему участнику.", MUTED);
+                        if (leave && leader())
+                            line(
+                                    g,
+                                    128,
+                                    view.members().size() == 1
+                                            ? "Пустая команда будет распущена."
+                                            : "Лидерство перейдёт старшему участнику.",
+                                    MUTED);
                     }
                     default -> throw new IllegalStateException();
                 }
@@ -400,7 +576,8 @@ final class TeamScreen extends Screen {
     private void face(GuiGraphicsExtractor g, Person p, int left, int top) {
         var connection = minecraft.getConnection();
         var info = connection == null ? null : connection.getPlayerInfo(p.id());
-        PlayerFaceExtractor.extractRenderState(g, info == null ? DefaultPlayerSkin.get(p.id()) : info.getSkin(), left, top, 16);
+        PlayerFaceExtractor.extractRenderState(
+                g, info == null ? DefaultPlayerSkin.get(p.id()) : info.getSkin(), left, top, 16);
     }
 
     private void progress(GuiGraphicsExtractor g) {
@@ -424,7 +601,12 @@ final class TeamScreen extends Screen {
             }
             g.item(goalIcon, 18, 123);
             g.text(font, fit(font, target.getTitle().getString(), 94), 40, 122, TEXT);
-            g.text(font, "Ещё " + (threshold() - progressCount()) + " до " + threshold(), 40, 133, GOLD);
+            g.text(
+                    font,
+                    "Ещё " + (threshold() - progressCount()) + " до " + threshold(),
+                    40,
+                    133,
+                    GOLD);
         }
     }
 }

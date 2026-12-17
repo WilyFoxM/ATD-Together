@@ -1,11 +1,17 @@
 package com.diskree.achievetodo.client.render;
 
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
+
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.injection.mixin.client.BossOverlayAccessor;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
 import com.diskree.achievetodo.together.Team;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -26,16 +32,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Properties;
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
-
 public final class TogetherHud {
     static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
     private static int toastGeneration;
     private static final ToastStack.Timing timing = new ToastStack.Timing();
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("atd-together-hud.properties");
+    private static final Path FILE =
+            FabricLoader.getInstance().getConfigDir().resolve("atd-together-hud.properties");
     private static final Properties settings = new Properties();
     private static boolean visible = true, right;
     private static int scale = 100;
@@ -49,7 +51,9 @@ public final class TogetherHud {
     private static float fill = 0;
     private static long lastFrame;
 
-    private static long now() { return System.nanoTime() / 1_000_000L; }
+    private static long now() {
+        return System.nanoTime() / 1_000_000L;
+    }
 
     public static void register() {
         TeamScreen.register();
@@ -59,33 +63,84 @@ public final class TogetherHud {
                 scale = Math.clamp(Integer.parseInt(settings.getProperty("scale", "100")), 70, 150);
                 right = Boolean.parseBoolean(settings.getProperty("right"));
                 visible = Boolean.parseBoolean(settings.getProperty("visible", "true"));
-            } catch (Exception ex) { AchieveToDoMod.logger.warn("Cannot read HUD preferences", ex); }
+            } catch (Exception ex) {
+                AchieveToDoMod.logger.warn("Cannot read HUD preferences", ex);
+            }
         }
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, AchieveToDoMod.getIdentifier("together"),
-            (graphics, delta) -> draw(graphics));
-        ClientPlayNetworking.registerGlobalReceiver(TogetherHudPayload.ID, (msg, ctx) ->
-            ctx.client().execute(() -> receive(msg)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            count = -1;
-            team = "";
-            goal = null;
-            demoAt = lastFrame = 0;
-            clearEvents();
-        });
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) ->
-            dispatcher.register(literal("atdhud")
-                .then(literal("demo").executes(c -> {
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                AchieveToDoMod.getIdentifier("together"),
+                (graphics, delta) -> draw(graphics));
+        ClientPlayNetworking.registerGlobalReceiver(
+                TogetherHudPayload.ID, (msg, ctx) -> ctx.client().execute(() -> receive(msg)));
+        ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> {
+                    count = -1;
+                    team = "";
+                    goal = null;
+                    demoAt = lastFrame = 0;
                     clearEvents();
-                    demoAt = now();
-                    demoStep = -1;
-                    return 1;
-                }))
-                .then(literal("stop").executes(c -> { demoAt = 0; clearEvents(); return 1; }))
-                .then(literal("toggle").executes(c -> { visible = !visible; return save(); }))
-                .then(literal("left").executes(c -> { right = false; return save(); }))
-                .then(literal("right").executes(c -> { right = true; return save(); }))
-                .then(literal("scale").then(argument("percent", IntegerArgumentType.integer(70, 150))
-                    .executes(c -> { scale = IntegerArgumentType.getInteger(c, "percent"); return save(); })))));
+                });
+        ClientCommandRegistrationCallback.EVENT.register(
+                (dispatcher, registry) ->
+                        dispatcher.register(
+                                literal("atdhud")
+                                        .then(
+                                                literal("demo")
+                                                        .executes(
+                                                                c -> {
+                                                                    clearEvents();
+                                                                    demoAt = now();
+                                                                    demoStep = -1;
+                                                                    return 1;
+                                                                }))
+                                        .then(
+                                                literal("stop")
+                                                        .executes(
+                                                                c -> {
+                                                                    demoAt = 0;
+                                                                    clearEvents();
+                                                                    return 1;
+                                                                }))
+                                        .then(
+                                                literal("toggle")
+                                                        .executes(
+                                                                c -> {
+                                                                    visible = !visible;
+                                                                    return save();
+                                                                }))
+                                        .then(
+                                                literal("left")
+                                                        .executes(
+                                                                c -> {
+                                                                    right = false;
+                                                                    return save();
+                                                                }))
+                                        .then(
+                                                literal("right")
+                                                        .executes(
+                                                                c -> {
+                                                                    right = true;
+                                                                    return save();
+                                                                }))
+                                        .then(
+                                                literal("scale")
+                                                        .then(
+                                                                argument(
+                                                                                "percent",
+                                                                                IntegerArgumentType
+                                                                                        .integer(
+                                                                                                70,
+                                                                                                150))
+                                                                        .executes(
+                                                                                c -> {
+                                                                                    scale =
+                                                                                            IntegerArgumentType
+                                                                                                    .getInteger(
+                                                                                                            c,
+                                                                                                            "percent");
+                                                                                    return save();
+                                                                                })))));
     }
 
     private static int save() {
@@ -94,16 +149,19 @@ public final class TogetherHud {
         settings.setProperty("right", Boolean.toString(right));
         try (var out = Files.newBufferedWriter(FILE)) {
             settings.store(out, "ATD Together HUD");
-        } catch (Exception ex) { AchieveToDoMod.logger.warn("Cannot save HUD preferences", ex); }
+        } catch (Exception ex) {
+            AchieveToDoMod.logger.warn("Cannot save HUD preferences", ex);
+        }
         return 1;
     }
 
     public static boolean replacesToast(AdvancementHolder holder) {
         if (count < 0) return false;
         String ns = holder.id().getNamespace();
-        return AbilityType.findByAdvancement(holder) != null ||
-            (!team.isEmpty() && (ns.equals("minecraft") || ns.equals("blazeandcave"))
-                && !holder.id().getPath().startsWith("technical/"));
+        return AbilityType.findByAdvancement(holder) != null
+                || (!team.isEmpty()
+                        && (ns.equals("minecraft") || ns.equals("blazeandcave"))
+                        && !holder.id().getPath().startsWith("technical/"));
     }
 
     private static void clearEvents() {
@@ -120,7 +178,8 @@ public final class TogetherHud {
             String heading = "Команда " + msg.team();
             switch (msg.kind()) {
                 case "milestone" -> celebrate(msg.total());
-                case "invite" -> social(name, "Приглашение в " + msg.team(), "Откройте меню команды");
+                case "invite" ->
+                        social(name, "Приглашение в " + msg.team(), "Откройте меню команды");
                 case "join" -> social(name, heading, name + " в команде");
                 case "leave" -> social(name, "Выход из " + msg.team(), name);
                 case "kick" -> social(name, "Исключение из " + msg.team(), name);
@@ -131,7 +190,12 @@ public final class TogetherHud {
         }
         int old = count;
         if (!team.equals(msg.team()) && demoAt == 0) awardAt = milestoneAt = 0;
-        boolean gained = old >= 0 && team.equals(msg.team()) && msg.earned() > 0 && msg.total() > old && demoAt == 0;
+        boolean gained =
+                old >= 0
+                        && team.equals(msg.team())
+                        && msg.earned() > 0
+                        && msg.total() > old
+                        && demoAt == 0;
         team = msg.team();
         count = msg.total();
         if (old == count && !gained && goal != null) return;
@@ -146,14 +210,20 @@ public final class TogetherHud {
                 if (required <= 0) continue;
                 if (required <= count) {
                     previous = Math.max(previous, required);
-                    if (gained && required > old) { opened = a; n++; }
+                    if (gained && required > old) {
+                        opened = a;
+                        n++;
+                    }
                 } else if (required < next) {
                     goal = a;
                     next = required;
                 }
             }
         }
-        if (!gained) { fill = fraction(); return; }
+        if (!gained) {
+            fill = fraction();
+            return;
+        }
         if (!team.isEmpty()) award(msg.actor(), msg.title(), msg.earned());
         if (opened != null) unlock(opened, n);
         if (team.isEmpty()) {
@@ -162,13 +232,26 @@ public final class TogetherHud {
         }
     }
 
-    static int progressCount() { return count; }
-    static int threshold() { return next; }
-    static AbilityType nextAbility() { return goal; }
-    static float fraction() { return goal == null ? 1f : (float)(count - previous) / (next - previous); }
+    static int progressCount() {
+        return count;
+    }
+
+    static int threshold() {
+        return next;
+    }
+
+    static AbilityType nextAbility() {
+        return goal;
+    }
+
+    static float fraction() {
+        return goal == null ? 1f : (float) (count - previous) / (next - previous);
+    }
 
     private static void play(SoundEvent sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, .32f));
+        Minecraft.getInstance()
+                .getSoundManager()
+                .play(SimpleSoundInstance.forUI(sound, pitch, .32f));
     }
 
     private static void award(String name, Component text, int amount) {
@@ -184,7 +267,11 @@ public final class TogetherHud {
     private static void unlock(AbilityType a, int amount) {
         var item = a.getIcon();
         String heading = amount == 1 ? "Способность открыта" : "Открыто · " + amount;
-        addNotice("", heading, a.getTitle().getString(), new ItemStack(item == null ? Items.NETHER_STAR : item));
+        addNotice(
+                "",
+                heading,
+                a.getTitle().getString(),
+                new ItemStack(item == null ? Items.NETHER_STAR : item));
     }
 
     private static void celebrate(int value) {
@@ -215,9 +302,13 @@ public final class TogetherHud {
             this.icon = icon;
         }
 
-        @Override public Visibility getWantedVisibility() { return visibility; }
+        @Override
+        public Visibility getWantedVisibility() {
+            return visibility;
+        }
 
-        @Override public void update(ToastManager manager, long elapsed) {
+        @Override
+        public void update(ToastManager manager, long elapsed) {
             if (generation != toastGeneration) {
                 visibility = Visibility.HIDE;
                 return;
@@ -230,7 +321,8 @@ public final class TogetherHud {
             if (elapsed >= duration) visibility = Visibility.HIDE;
         }
 
-        @Override public void extractRenderState(GuiGraphicsExtractor g, Font font, long elapsed) {
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor g, Font font, long elapsed) {
             if (generation != toastGeneration) return;
             panel(g, 0, 0, width(), height() - 2);
             g.fill(1, 2, 3, 28, GOLD);
@@ -240,47 +332,74 @@ public final class TogetherHud {
                 g.item(icon, 7, 7);
             } else {
                 var connection = Minecraft.getInstance().getConnection();
-                var info = connection == null || actor.isEmpty() ? null : connection.getPlayerInfo(actor);
-                if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), 7, 7, 16);
+                var info =
+                        connection == null || actor.isEmpty()
+                                ? null
+                                : connection.getPlayerInfo(actor);
+                if (info != null)
+                    PlayerFaceExtractor.extractRenderState(g, info.getSkin(), 7, 7, 16);
                 else fox(g, 7, 7);
             }
         }
+    }
+
+    private static int bossClearance(Minecraft client, int width, float panelWidth) {
+        if (width >= 2 * (panelWidth + 132)) return 0;
+        var overlay = (BossOverlayAccessor) client.gui.hud.getBossOverlay();
+        int bars = overlay.together$events().size();
+        return bars == 0 ? 0 : 6 + 19 * Math.min(4, bars);
     }
 
     public static int toastTop(int width) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.screen() != null) return 0;
         boolean effects = !mc.player.getActiveEffects().isEmpty();
-        int top = effects ? 56 : 4;
+        int top = Math.max(effects ? 56 : 4, bossClearance(mc, width, 160));
         if ((visible && count >= 0 || demoAt != 0) && !mc.getDebugOverlay().showDebugScreen()) {
             float zoom = Math.min(scale / 100f, (width - 16) / 150f);
             if (right || width < 172 + 150 * zoom)
-                top = Math.max(top, (right && effects ? 60 : 8) + Math.round(38 * zoom) + 4);
+                top =
+                        Math.max(
+                                top,
+                                Math.max(
+                                                right && effects ? 60 : 8,
+                                                bossClearance(mc, width, 150 * zoom))
+                                        + Math.round(38 * zoom)
+                                        + 4);
         }
         return top;
     }
 
     private static void preview(long time) {
         long age = time - demoAt;
-        int step = (int)(age / 3500);
-        if (age >= 14000) step = age >= 21000 ? 7 : 4 + (int)Math.min(2, (age - 14000) / 800);
+        int step = (int) (age / 3500);
+        if (age >= 14000) step = age >= 21000 ? 7 : 4 + (int) Math.min(2, (age - 14000) / 800);
         if (step == demoStep) return;
         demoStep = step;
         switch (step) {
             case 0 -> award("FoxBeta", Component.literal("Горячая штучка"), 1);
             case 1 -> award("", Component.empty(), 4);
             case 2 -> unlock(AbilityType.GET_INTO_BOAT, 1);
-            case 3 -> { unlock(AbilityType.OPEN_CHEST, 1); celebrate(250); }
+            case 3 -> {
+                unlock(AbilityType.OPEN_CHEST, 1);
+                celebrate(250);
+            }
             case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
             case 5 -> unlock(AbilityType.SPRINT, 1);
             case 6 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
-            default -> { demoAt = 0; clearEvents(); }
+            default -> {
+                demoAt = 0;
+                clearEvents();
+            }
         }
     }
 
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.screen() instanceof TeamScreen || mc.player == null || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
+        if (mc.gui.screen() instanceof TeamScreen
+                || mc.player == null
+                || mc.gui.hud.isHidden()
+                || mc.getDebugOverlay().showDebugScreen()) return;
         long time = now();
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;
@@ -293,27 +412,46 @@ public final class TogetherHud {
             float zoom = Math.min(scale / 100f, (w - 16) / 150f);
             boolean effects = !mc.player.getActiveEffects().isEmpty();
             int x = right ? Math.round(w - 8 - 150 * zoom) : 8;
-            int y = right && effects ? 60 : 8;
+            int y = Math.max(right && effects ? 60 : 8, bossClearance(mc, w, 150 * zoom));
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x, y);
             pose.scale(zoom, zoom);
             panel(g, 0, 0, 150, 36);
             fox(g, 6, 10);
-            String score = (demo ? switch (demoStep) { case 0 -> 143; case 1 -> 147; case 2 -> 150; default -> 250; } : count) + " ◆";
+            String score =
+                    (demo
+                                    ? switch (demoStep) {
+                                        case 0 -> 143;
+                                        case 1 -> 147;
+                                        case 2 -> 150;
+                                        default -> 250;
+                                    }
+                                    : count)
+                            + " ◆";
             g.text(font, demo ? "Foxes · демо" : label, 27, 5, GOLD);
             g.text(font, score, 144 - font.width(score), 5, GOLD);
-            float target = demo ? switch (demoStep) { case 0 -> .53f; case 1 -> .80f; default -> 1f; } : fraction();
+            float target =
+                    demo
+                            ? switch (demoStep) {
+                                case 0 -> .53f;
+                                case 1 -> .80f;
+                                default -> 1f;
+                            }
+                            : fraction();
             fill += (target - fill) * Math.clamp((time - lastFrame) / 145f, 0f, 1f);
             lastFrame = time;
             g.fill(27, 16, 144, 19, 0xff594b40);
             g.fill(27, 16, 27 + Math.round(117 * fill), 19, GOLD);
-            String hint = demo ? switch (demoStep) {
-                case 0 -> "До лодки · ещё 7";
-                case 1 -> "До лодки · ещё 3";
-                case 2 -> "Лодки открыты";
-                default -> "Веха достигнута";
-            } : goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
+            String hint =
+                    demo
+                            ? switch (demoStep) {
+                                case 0 -> "До лодки · ещё 7";
+                                case 1 -> "До лодки · ещё 3";
+                                case 2 -> "Лодки открыты";
+                                default -> "Веха достигнута";
+                            }
+                            : goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
             String left = demo || goal == null ? "" : " · ещё " + (next - count);
             g.text(font, fit(font, hint, 117 - font.width(left)) + left, 27, 23, MUTED);
             pose.popMatrix();
@@ -337,16 +475,16 @@ public final class TogetherHud {
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(w / 2f, y);
-            float factor = 1.8f + .18f * (float)Math.sin(Math.PI * Math.min(1, age / 340f));
+            float factor = 1.8f + .18f * (float) Math.sin(Math.PI * Math.min(1, age / 340f));
             pose.scale(factor, factor);
             g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
             pose.popMatrix();
             for (int i = 0; i < 18; i++) {
                 double angle = i * Math.PI / 9;
                 double radius = .65 + Math.min(1, age / 600.0) * .35;
-                int x = w / 2 + (int)(Math.cos(angle) * radius * 107);
-                int py = y + (int)(Math.sin(angle) * radius * 33);
-                int size = 1 + (int)((age / 190 + i) % 2);
+                int x = w / 2 + (int) (Math.cos(angle) * radius * 107);
+                int py = y + (int) (Math.sin(angle) * radius * 33);
+                int size = 1 + (int) ((age / 190 + i) % 2);
                 g.fill(x, py, x + size, py + size, i % 3 == 0 ? TEXT : GOLD);
             }
         }
