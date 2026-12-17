@@ -1,0 +1,297 @@
+"""Run from the repo root after building. Pass a prepared Fabric 26.3 server directory.
+Only launcher, dependencies, EULA, Fabric API and BACAP are copied into a fresh loopback world.
+"""
+import socket, struct, uuid, threading, subprocess, time, shutil, json, os, sys, queue, tempfile
+from pathlib import Path
+sys.stdout.reconfigure(encoding='utf-8')
+src = Path(sys.argv[1] if len(sys.argv) > 1 else 'server').resolve()
+root = Path(tempfile.mkdtemp(dir='build', prefix='duo-')).resolve()
+print(root, flush=True)
+for f in ['fabric-server-launch.jar', 'eula.txt', 'libraries', 'versions', '.fabric']:
+    p = src / f
+    if not p.exists() and f in ['libraries', 'versions', '.fabric']:
+        continue
+    if p.is_dir():
+        shutil.copytree(p, root / f)
+    else:
+        shutil.copy(p, root)
+(root / 'mods').mkdir()
+for p in [*Path('build/libs').glob('*.jar'), *src.glob('mods/fabric-api*.jar')]:
+    shutil.copy(p, root / 'mods')
+packs = root / 'world/datapacks'
+packs.mkdir(parents=True)
+shutil.copy(src / 'world/datapacks/bacap.zip', packs)
+pack = packs / 'probe'
+
+def put(path, obj):
+    f = pack / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(obj) if not isinstance(obj, str) else obj)
+put('pack.mcmeta', dict(pack=dict(min_format=[121, 0], max_format=[121, 0], description='probe')))
+for adv in ['duo', 'later', 'solo']:
+    put('data/blazeandcave/advancement/probe/' + adv + '.json', dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'), title=adv, description=adv, announce_to_chat=False), criteria={k: dict(trigger='minecraft:impossible') for k in ['a', 'b']}, rewards=dict(experience=7, function='probe:paid')))
+put('data/probe/function/paid.mcfunction', 'scoreboard players add @s probe 1\ngive @s minecraft:emerald 1\n')
+with socket.socket() as sock:
+    sock.bind(('127.0.0.1', 0))
+    port = sock.getsockname()[1]
+(root / 'server.properties').write_text(f'server-ip=127.0.0.1\nserver-port={port}\nwhite-list=false\nonline-mode=false\nenforce-secure-profile=false\nnetwork-compression-threshold=-1\nview-distance=2\nsimulation-distance=2\nachievetodo-configName=normal\nspawn-protection=0\npause-when-empty-seconds=-1\n')
+
+def vi(x):
+    return bytes([x]) if x < 128 else bytes([128 | x & 127]) + vi(x >> 7)
+
+def st(s):
+    return vi(len(s.encode())) + s.encode()
+
+def read(f):
+    n = i = 0
+    while True:
+        b = f.read(1)
+        if not b:
+            raise EOFError
+        n |= (b[0] & 127) << i
+        i += 7
+        if b[0] < 128:
+            return n
+
+class Bot:
+
+    def send(self, id, b=b''):
+        data = vi(id) + b
+        self.s.sendall(vi(len(data)) + data)
+
+    def cmd(self, s):
+        self.send(7, st('together ' + s))
+        time.sleep(0.45)
+
+    def close(self):
+        self.s.shutdown(2)
+        self.s.close()
+        time.sleep(0.6)
+
+    def __init__(self, name):
+        self.name = name
+        self.tags = []
+        self.msg = []
+        self.s = socket.create_connection(('127.0.0.1', port))
+        self.f = self.s.makefile('rb')
+        self.send(0, vi(777) + st('localhost') + struct.pack('>H', port) + vi(2))
+        self.send(0, st(name) + uuid.uuid4().bytes)
+        threading.Thread(target=self.loop, daemon=True).start()
+        wait('joined the game')
+        time.sleep(1)
+
+    def loop(self):
+        import io
+        phase = 0  # Minecraft 26.3 protocol 777: login, configuration, play
+        try:
+            while True:
+                f = io.BytesIO(self.f.read(read(self.f)))
+                i = read(f)
+                b = f.read()
+                if phase == 0:
+                    if i == 2:
+                        self.send(3)
+                        phase = 1
+                    elif i == 4:
+                        self.send(2, vi(read(io.BytesIO(b))) + b'\x00')
+                    else:
+                        print('login', i, b[:160])
+                elif phase == 1:
+                    if i == 5:
+                        self.send(5, b)
+                    elif i == 15:
+                        self.send(7, b'\x00')
+                    elif i == 3:
+                        self.send(3)
+                        phase = 2
+                    elif i == 4:
+                        self.send(4, b)
+                    elif i == 2:
+                        print('cfg disconnect', b[:300])
+                else:
+                    if i == 45:
+                        self.send(28, b)
+                    elif i == 73:
+                        pos = io.BytesIO(b)
+                        tid = vi(read(pos))
+                        off = pos.tell()
+                        self.send(0, tid + b[off:off + 24] + b[off + 48:off + 56])
+                        self.send(44)
+                    elif i == 32:
+                        print('disconnect', b[:220])
+                    elif i in (24, 111, 124):
+                        self.msg.append(b)
+                    if i == 111:
+                        self.tags.append(b)
+        except (EOFError, OSError):
+            pass
+
+def wait(token, timeout=22):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            line = q.get(timeout=0.3)
+        except queue.Empty:
+            continue
+        if token in line:
+            return line
+    raise RuntimeError(token)
+
+def start():
+    global p, q
+    q = queue.Queue()
+    p = subprocess.Popen([str(Path(os.environ['JAVA_HOME']) / 'bin' / 'java') if 'JAVA_HOME' in os.environ else 'java', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def log():
+        for line in p.stdout:
+            line = line.decode('utf8', 'replace').strip()
+            q.put(line)
+            if any((x in line for x in ('ERROR', 'Exception', 'joined', 'lost connection', 'System chat', 'Done (', 'Loaded ', 'completed probe', 'WARN] [Fabric'))):
+                print(line, flush=True)
+    threading.Thread(target=log, daemon=True).start()
+    wait('Done (', 55)
+    time.sleep(2)
+
+def cmd(s):
+    p.stdin.write((s + '\n').encode())
+    p.stdin.flush()
+    time.sleep(0.18)
+
+def stop():
+    if p.poll() is None:
+        cmd('stop')
+        try:
+            p.wait(12)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+
+def save():
+    cmd('save-all flush')
+    wait('Saved the game')
+    return json.loads((root / 'world/atd-together/teams.json').read_text())
+
+def progress(uid):
+    return json.loads((root / f'world/players/advancements/{uid}.json').read_text())
+
+def paid(name, count):
+    cmd('scoreboard players get ' + name + ' probe')
+    line = wait(' [probe]', 4)
+    assert f'has {count} [probe]' in line, line
+
+def grant(name, adv):
+    cmd('advancement grant ' + name + ' only blazeandcave:probe/' + adv)
+
+def check(where, adv, criteria):
+    assert set(where.get('blazeandcave:probe/' + adv, {}).get('criteria', {})) == set(criteria), adv
+try:
+    import re
+    start()
+    a = Bot('FoxAlpha')
+    b = Bot('FoxBeta')
+    cmd('scoreboard objectives add probe dummy')
+    cmd('scoreboard players set @a probe 0')
+    cmd('experience set @a 0 levels')
+    cmd('experience set @a 0 points')
+    grant('FoxAlpha', 'duo a')
+    grant('FoxBeta', 'solo a')
+    a.cmd('create Foxes')
+    a.cmd('invite FoxBeta')
+    token = re.search(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg)).group(1).decode()
+    b.cmd('accept ' + token)
+    data = save()
+    team = data['teams'][0]
+    (alpha, beta) = team['members']
+    check(progress(beta), 'solo', '')
+    check(progress(beta), 'duo', 'a')
+    b.cmd('rename Nope')
+    b.cmd('admin disband Foxes')
+    assert save()['teams'][0]['name'] == 'Foxes'
+    grant('FoxBeta', 'duo b')
+    grant('FoxAlpha', 'duo')
+    save()
+    for uid in [alpha, beta]:
+        check(progress(uid), 'duo', 'ab')
+    paid('FoxAlpha', 0)
+    paid('FoxBeta', 1)
+    for (name, n) in [('FoxAlpha', 0), ('FoxBeta', 1)]:
+        cmd('experience query ' + name + ' levels')
+        assert f'has {n} experience levels' in wait('experience levels', 4)
+        cmd('clear ' + name + ' emerald 0')
+        wait('Found 1 matching' if n else 'No items were found', 4)
+    print('PASS partial, replacement, invite, permissions, item, xp, function')
+    cmd('advancement revoke FoxAlpha only blazeandcave:probe/duo b')
+    save()
+    for uid in (alpha, beta):
+        check(progress(uid), 'duo', 'a')
+    grant('FoxBeta', 'duo b')
+    paid('FoxBeta', 1)
+    a.cmd('rename Owls')
+    a.cmd('transfer FoxBeta')
+    b.cmd('info')
+    b.cmd('list')
+    assert any(b'/together info Owls' in msg for msg in b.msg)
+    assert any(b'FoxAlpha' in msg and b'FoxBeta' in msg and b'[Owls]' in msg for msg in b.msg)
+    team = save()['teams'][0]
+    assert team['name'] == 'Owls' and team['leader'] == beta
+    assert any((b'[Owls]' in msg and b'<' in msg for msg in a.tags))
+    cmd('give FoxAlpha minecraft:smoker')
+    time.sleep(0.7)
+    save()
+    for uid in (alpha, beta):
+        assert progress(uid)['blazeandcave:mining/smokin_hot']['done']
+    b.close()
+    wait('FoxBeta lost connection', 5)
+    grant('FoxAlpha', 'later')
+    paid('FoxAlpha', 1)
+    stop()
+    start()
+    a = Bot('FoxAlpha')
+    b = Bot('FoxBeta')
+    data = save()
+    for uid in [alpha, beta]:
+        check(progress(uid), 'duo', 'ab')
+        check(progress(uid), 'later', 'ab')
+    paid('FoxBeta', 1)
+    paid('FoxAlpha', 1)
+    print('PASS rename, transfer, tags, BACAP smoker, offline, restart')
+    cmd('together admin rename Owls Bears')
+    cmd('together admin transfer Bears FoxAlpha')
+    assert save()['teams'][0]['leader'] == alpha
+    b.close()
+    wait('FoxBeta lost connection', 5)
+    a.cmd('kick FoxBeta')
+    data = save()
+    assert beta in data['pending_reset'] and beta in data['cooldowns']
+    b = Bot('FoxBeta')
+    b.cmd('create New')
+    data = save()
+    assert len(data['teams']) == 1 and (not data['pending_reset'])
+    check(progress(beta), 'duo', '')
+    check(progress(alpha), 'duo', 'ab')
+    grant('FoxBeta', 'duo')
+    paid('FoxBeta', 1)
+    cmd('together admin disband Bears')
+    assert not save()['teams']
+    check(progress(alpha), 'later', '')
+    print('PASS offline kick, cooldown, reset, no duplicate, disband')
+    stop()
+    path = root / 'world/atd-together/teams.json'
+    data = json.loads(path.read_text())
+    # Advance only the test world's cooldowns while the server is stopped.
+    data['cooldowns'] = {alpha: 1, beta: 1}
+    path.write_text(json.dumps(data))
+    start()
+    a = Bot('FoxAlpha')
+    b = Bot('FoxBeta')
+    a.cmd('create Atlas')
+    cmd('together admin add Atlas FoxBeta')
+    assert save()['teams'][0]['members'] == [alpha, beta]
+    a.cmd('leave')
+    team = save()['teams'][0]
+    assert team['leader'] == beta and team['members'] == [beta]
+    cmd('together admin kick Atlas FoxBeta')
+    assert not save()['teams']
+    print('PASS admin add, leader leave, succession, admin kick, last member cleanup')
+finally:
+    stop()

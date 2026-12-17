@@ -6,7 +6,19 @@ Build with JDK 25. Run `./gradlew runDatagen` first, then `./gradlew build`. Ins
 
 Use `/together create Foxes`, then `/together invite Player`. The invited player has five minutes to run `/together accept`. Joining replaces personal advancement progress with the team's. The leader can use `/together kick Player`. Leaving with `/together leave` or being kicked clears shared advancements and starts a one-hour cooldown. Teams have up to four members.
 
+Use `/together list` and `/together info [team]` to inspect teams. Leaders can use `/together rename <name>`, `/together transfer <member>` and `/together kick <member>`. Offline members can be addressed by their last known name or UUID. The oldest remaining member takes over if the leader leaves. The number beside a player name counts completed shared advancements.
+
+Operators with admin permissions can run `/together admin` followed by `rename <team> <name>`, `transfer <team> <member>`, `kick <team> <member>`, `add <team> <onlinePlayer>` or `disband <team>`. Adding a player replaces their progress. Disbanding resets all members, including offline players on their next login.
+
+Only the player completing the final criterion receives the advancement reward. Together records each paid advancement per player across resets and team changes. Existing worlds have no record of payments from before this feature. Restore team and player data together.
+
 Progress is stored in the world under `atd-together/teams.json`. Back up existing worlds before testing. Multiplayer behavior is experimental.
+
+## Two-player integration test
+
+With JDK 25 on PATH or in JAVA_HOME and Python 3.10+, run `python tests/duo.py <fabric-server-directory>` after building. The prepared server directory must include `fabric-server-launch.jar`, an accepted `eula.txt`, Fabric API in `mods/` and BACAP in `world/datapacks/bacap.zip`. Use a single Together jar in `build/libs/`.
+
+The test creates a fresh loopback-only server under `build/duo-*`. Two protocol clients exercise invitations, permissions, shared criteria, rewards, offline changes and restarts. The last phase simulates cooldown expiry in the stopped test world. The test checks team packets, not graphical rendering.
 
 ## Upstream README
 

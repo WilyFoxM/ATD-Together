@@ -35,6 +35,15 @@ public final class AdvancementSync {
 		return silentDepth > 0;
 	}
 
+	public static boolean allowReward(ServerPlayer player, AdvancementHolder holder) {
+		if (isSilent()) return false;
+		if (!isSynced(holder)) return true;
+		TeamStore store = Together.teams();
+		Team team = store.teamOf(player.getUUID());
+		if (team != null && isDone(team, holder)) return false;
+		return store.claim(player.getUUID(), holder.id().toString());
+	}
+
 	private static void silently(Runnable action) {
 		silentDepth++;
 		try {

@@ -20,13 +20,29 @@ public final class TeamStore {
 	private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
 	private record Snapshot(List<Team.Data> teams, @SerializedName("pending_reset") List<UUID> pendingReset,
-							Map<UUID, Long> cooldowns) {}
+							Map<UUID, Long> cooldowns, Map<UUID, Set<String>> paid, Map<UUID, String> names) {}
 
 	private final Path file;
 	private final Map<UUID, Team> teams = new LinkedHashMap<>();
 	private final Map<UUID, Team> teamByPlayer = new HashMap<>();
 	private final Set<UUID> pendingReset = new HashSet<>();
 	final Map<UUID, Long> cooldowns = new HashMap<>();
+	private final Map<UUID, Set<String>> paid = new HashMap<>();
+	private final Map<UUID, Set<String>> savedPaid = new HashMap<>();
+	final Map<UUID, String> names = new HashMap<>();
+
+	boolean claim(UUID player, String id) {
+		if (!paid.computeIfAbsent(player, k -> new HashSet<>()).add(id)) return false;
+		savedPaid.remove(player);
+		markDirty();
+		return true;
+	}
+
+	private Map<UUID, Set<String>> rewardSnapshot() {
+		paid.forEach((id, values) -> savedPaid.computeIfAbsent(id, key -> Set.copyOf(values)));
+		return Map.copyOf(savedPaid);
+	}
+
 	private boolean dirty;
 	private boolean requested;
 	private CompletableFuture<Void> writing;
@@ -57,6 +73,9 @@ public final class TeamStore {
 				}
 				if (snapshot.cooldowns != null) store.cooldowns.putAll(Map.copyOf(snapshot.cooldowns));
 				if (snapshot.pendingReset != null) store.pendingReset.addAll(List.copyOf(snapshot.pendingReset));
+				if (snapshot.paid != null) snapshot.paid.forEach((id, values) -> store.paid.put(id, new HashSet<>(values)));
+				if (snapshot.names != null) store.names.putAll(snapshot.names);
+				store.rewardSnapshot();
 				store.dirty = false;
 			} catch (Exception e) {
 				throw new IllegalStateException("Failed to read " + store.file + ", refusing to start with lost teams", e);
@@ -83,7 +102,7 @@ public final class TeamStore {
 		long now = System.currentTimeMillis();
 		cooldowns.values().removeIf(until -> until <= now);
 		var snapshot = new Snapshot(teams.values().stream().map(Team::snapshot).toList(),
-			List.copyOf(pendingReset), Map.copyOf(cooldowns));
+			List.copyOf(pendingReset), Map.copyOf(cooldowns), rewardSnapshot(), Map.copyOf(names));
 		writing = CompletableFuture.runAsync(() -> write(snapshot), Thread.ofVirtual().name("ATD team save")::start);
 		dirty = false;
 	}

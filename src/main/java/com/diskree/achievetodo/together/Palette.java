@@ -17,7 +17,7 @@ public final class Palette {
 	public static final int SUCCESS = 0x8BD17C;
 	public static final int ERROR = 0xF06A5F;
 
-	private static final String MARK = "в—† ";
+	private static final String MARK = "◆ ";
 
 	private Palette() {
 	}

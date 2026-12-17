@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * leaving resets it.
  */
 public final class TeamService {
-	private static final Pattern NAME = Pattern.compile("[A-Za-z]{1,5}");
+	static final Pattern NAME = Pattern.compile("[A-Za-z]{1,5}");
 
 	private TeamService() {
 	}
@@ -32,54 +32,58 @@ public final class TeamService {
 		TeamStore store = Together.teams();
 		if (store.cooldowns.getOrDefault(founder.getUUID(), 0L) > System.currentTimeMillis()) return Result.fail("После выхода из команды должен пройти час.");
         if (!NAME.matcher(name).matches()) {
-			return Result.fail("РќР°Р·РІР°РЅРёРµ РєРѕРјР°РЅРґС‹: РѕС‚ 1 РґРѕ 5 Р»Р°С‚РёРЅСЃРєРёС… Р±СѓРєРІ.");
+			return Result.fail("Название команды: от 1 до 5 латинских букв.");
 		}
 		if (store.byName(name) != null) {
-			return Result.fail("РљРѕРјР°РЅРґР° СЃ С‚Р°РєРёРј РЅР°Р·РІР°РЅРёРµРј СѓР¶Рµ РµСЃС‚СЊ.");
+			return Result.fail("Команда с таким названием уже есть.");
 		}
 		if (store.teamOf(founder.getUUID()) != null) {
-			return Result.fail(founder.getName().getString() + " СѓР¶Рµ СЃРѕСЃС‚РѕРёС‚ РІ РєРѕРјР°РЅРґРµ.");
+			return Result.fail(founder.getName().getString() + " уже состоит в команде.");
 		}
 		Team team = Team.create(name, founder.getUUID());
 		team.replaceProgress(AdvancementSync.capture(founder));
 		store.put(team);
-		return Result.ok(Palette.text("РљРѕРјР°РЅРґР° ").append(Palette.teamTag(name))
-			.append(Palette.text(" СЃРѕР·РґР°РЅР°, Р»РёРґРµСЂ вЂ” " + founder.getName().getString() + ".")));
+        store.names.put(founder.getUUID(), founder.getScoreboardName());
+        Together.changed(founder);
+		return Result.ok(Palette.text("Команда ").append(Palette.teamTag(name))
+			.append(Palette.text(" создана, лидер — " + founder.getName().getString() + ".")));
 	}
 
 	public static Result add(Team team, ServerPlayer player) {
 		TeamStore store = Together.teams();
 		if (store.teamOf(player.getUUID()) != null) {
-			return Result.fail(player.getName().getString() + " СѓР¶Рµ СЃРѕСЃС‚РѕРёС‚ РІ РєРѕРјР°РЅРґРµ.");
+			return Result.fail(player.getName().getString() + " уже состоит в команде.");
 		}
 		if (store.cooldowns.getOrDefault(player.getUUID(), 0L) > System.currentTimeMillis()) return Result.fail("После выхода из команды должен пройти час.");
         if (team.isFull()) {
-			return Result.fail("Р’ РєРѕРјР°РЅРґРµ СѓР¶Рµ " + Team.MAX_MEMBERS + " РёРіСЂРѕРєР°.");
+			return Result.fail("В команде уже " + Team.MAX_MEMBERS + " игрока.");
 		}
 		team.addMember(player.getUUID());
 		store.index(player.getUUID(), team);
+        store.names.put(player.getUUID(), player.getScoreboardName());
 		AdvancementSync.mirror(player, team);
-		return Result.ok(Palette.text(player.getName().getString() + " РІСЃС‚СѓРїР°РµС‚ РІ ").append(Palette.teamTag(team.name()))
-			.append(Palette.text(". РџСЂРѕРіСЂРµСЃСЃ СЃРёРЅС…СЂРѕРЅРёР·РёСЂРѕРІР°РЅ.")));
+		return Result.ok(Palette.text(player.getName().getString() + " вступает в ").append(Palette.teamTag(team.name()))
+			.append(Palette.text(". Прогресс синхронизирован.")));
 	}
 
 	public static Result remove(MinecraftServer server, UUID player, String playerName) {
 		TeamStore store = Together.teams();
 		Team team = store.teamOf(player);
 		if (team == null) {
-			return Result.fail(playerName + " РЅРµ СЃРѕСЃС‚РѕРёС‚ РІ РєРѕРјР°РЅРґРµ.");
+			return Result.fail(playerName + " не состоит в команде.");
 		}
-		team.removeMember(player);
+		if (team.leader().equals(player)) TeamCommands.invalidate(team);
+        team.removeMember(player);
 		store.index(player, null);
 		resetOrSchedule(server, player);
 		if (team.members().isEmpty()) {
 			store.remove(team);
-			return Result.ok(Palette.text(playerName + " РїРѕРєРёРґР°РµС‚ ").append(Palette.teamTag(team.name()))
-				.append(Palette.text(". РљРѕРјР°РЅРґР° РѕРїСѓСЃС‚РµР»Р° Рё СЂР°СЃРїСѓС‰РµРЅР°.")));
+			return Result.ok(Palette.text(playerName + " покидает ").append(Palette.teamTag(team.name()))
+				.append(Palette.text(". Команда опустела и распущена.")));
 		}
 		store.markDirty();
-		return Result.ok(Palette.text(playerName + " РїРѕРєРёРґР°РµС‚ ").append(Palette.teamTag(team.name()))
-			.append(Palette.text(". Р•РіРѕ Р°С‡РёРІРєРё СЃР±СЂРѕС€РµРЅС‹.")));
+		return Result.ok(Palette.text(playerName + " покидает ").append(Palette.teamTag(team.name()))
+			.append(Palette.text(". Его ачивки сброшены.")));
 	}
 
 	public static Result disband(MinecraftServer server, Team team) {
@@ -88,8 +92,8 @@ public final class TeamService {
 		for (UUID member : team.members()) {
 			resetOrSchedule(server, member);
 		}
-		return Result.ok(Palette.text("РљРѕРјР°РЅРґР° ").append(Palette.teamTag(team.name()))
-			.append(Palette.text(" СЂР°СЃРїСѓС‰РµРЅР°, Р°С‡РёРІРєРё СѓС‡Р°СЃС‚РЅРёРєРѕРІ СЃР±СЂРѕС€РµРЅС‹.")));
+		return Result.ok(Palette.text("Команда ").append(Palette.teamTag(team.name()))
+			.append(Palette.text(" распущена, ачивки участников сброшены.")));
 	}
 
 	/** Brings a joining player in line with any changes made while they were offline. */
@@ -106,7 +110,16 @@ public final class TeamService {
 	}
 
 	private static void resetOrSchedule(MinecraftServer server, UUID player) {
-		Together.teams().cooldowns.put(player, System.currentTimeMillis() + 3600000L);
+		String oldName = Together.teams().names.remove(player);
+        if (oldName != null) {
+            var board = server.getScoreboard();
+            var display = board.getPlayersTeam(oldName);
+            if (display != null && display.getName().startsWith("atdt_")) {
+                board.removePlayerFromTeam(oldName);
+                if (display.getPlayers().isEmpty()) board.removePlayerTeam(display);
+            }
+        }
+        Together.teams().cooldowns.put(player, System.currentTimeMillis() + 3600000L);
         ServerPlayer online = server.getPlayerList().getPlayer(player);
 		if (online != null) {
 			AdvancementSync.mirror(online, null);
