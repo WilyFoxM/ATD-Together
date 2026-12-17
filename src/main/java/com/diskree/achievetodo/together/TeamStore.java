@@ -67,6 +67,7 @@ public final class TeamStore {
 						Team team = new Team(data.id(), data.name(), data.leader(), List.copyOf(data.members()),
 							data.progress() == null ? Map.of() : data.progress());
 						// Prime the cache before ticks begin, so the first autosave only copies changed teams.
+						team.advanceMilestone(data.milestone());
 						team.snapshot();
 						store.put(team);
 					}

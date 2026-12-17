@@ -71,13 +71,21 @@ public final class TeamService {
 	}
 
 	public static Result remove(MinecraftServer server, UUID player, String playerName) {
+        return remove(server, player, playerName, false);
+    }
+
+    static Result remove(MinecraftServer server, UUID player, String playerName, boolean kicked) {
 		TeamStore store = Together.teams();
 		Team team = store.teamOf(player);
 		if (team == null) {
 			return Result.fail(playerName + " не состоит в команде.");
 		}
-		if (team.leader().equals(player)) TeamCommands.invalidate(team);
+        boolean wasLeader = team.leader().equals(player);
+        if (wasLeader) TeamCommands.invalidate(team);
+        Together.notifyMembers(server, team, kicked ? "kick" : "leave", playerName);
         team.removeMember(player);
+        if (wasLeader && !team.members().isEmpty())
+            Together.notifyMembers(server, team, "leader", store.names.getOrDefault(team.leader(), "—"));
 		store.index(player, null);
 		resetOrSchedule(server, player);
 		if (team.members().isEmpty()) {
@@ -92,6 +100,7 @@ public final class TeamService {
 
 	public static Result disband(MinecraftServer server, Team team) {
 		TeamStore store = Together.teams();
+        Together.notifyMembers(server, team, "disband", "");
 		store.remove(team);
 		for (UUID member : team.members()) {
 			resetOrSchedule(server, member);

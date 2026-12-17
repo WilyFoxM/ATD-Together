@@ -56,10 +56,10 @@ public class AchieveToDoServer implements ServerModInitializer {
     private final Map<TrackedScoreType, Map<UUID, Integer>> trackedScores = new HashMap<>();
     private final Map<TrackedStatisticsDataType, Map<UUID, Integer>> trackedStats = new HashMap<>();
 
-    public void setObtainedCount(@NotNull ServerPlayer player, int obtainedCount) {
-        if (isNotReady()) {
-            return;
-        }
+    /** True only when a previously synced player crosses one or more unlock thresholds. */
+    public boolean setObtainedCount(@NotNull ServerPlayer player, int obtainedCount) {
+        if (isNotReady()) return false;
+        boolean unlocked = false;
         UUID playerUuid = player.getUUID();
         int oldCount = obtainedAdvancementsCountByPlayers.getOrDefault(playerUuid, Integer.MIN_VALUE);
         obtainedAdvancementsCountByPlayers.put(playerUuid, obtainedCount);
@@ -81,6 +81,7 @@ public class AchieveToDoServer implements ServerModInitializer {
             } else {
                 continue;
             }
+            if (!isLock && oldCount != Integer.MIN_VALUE) unlocked = true;
             setAbilityLocked(player, abilityType, isLock);
             LandmarkType landmarkType = abilityType.getLandmarkType();
             if (landmarkType != null) {
@@ -116,6 +117,7 @@ public class AchieveToDoServer implements ServerModInitializer {
         if (lockedLandmarks != null) {
             ServerPlayNetworking.send(player, new LandmarksLockedStatusChangedPayload(lockedLandmarks, true));
         }
+        return unlocked;
     }
 
     public void setScore(@NotNull ServerPlayer player, @NotNull TrackedScoreType progressType, int progress) {

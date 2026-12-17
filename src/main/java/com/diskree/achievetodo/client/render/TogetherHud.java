@@ -4,6 +4,7 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
+import com.diskree.achievetodo.together.Team;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -30,7 +31,8 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public final class TogetherHud {
     static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
-    private static final int[] MILESTONES = {100, 250, 500, 750, 1000, 1250};
+    private record Notice(String actor, String heading, String line) {}
+    private static final java.util.ArrayDeque<Notice> notices = new java.util.ArrayDeque<>();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("atd-together-hud.properties");
     private static final Properties settings = new Properties();
     private static boolean visible = true, right;
@@ -105,15 +107,24 @@ public final class TogetherHud {
 
     private static void clearEvents() {
         awardAt = unlockAt = milestoneAt = socialAt = 0;
+        notices.clear();
         batch = unlocked = 0;
     }
 
     private static void receive(TogetherHudPayload msg) {
         if (!msg.kind().equals("progress")) {
             if (demoAt != 0) return;
-            boolean invite = msg.kind().equals("invite");
-            social(msg.actor(), invite ? "Приглашение в " + msg.team() : "Команда " + msg.team(),
-                invite ? "Откройте меню команды" : msg.actor() + " в команде");
+            String name = msg.actor();
+            String heading = "Команда " + msg.team();
+            switch (msg.kind()) {
+                case "milestone" -> celebrate(msg.total());
+                case "invite" -> social(name, "Приглашение в " + msg.team(), "Откройте меню команды");
+                case "join" -> social(name, heading, name + " в команде");
+                case "leave" -> social(name, "Выход из " + msg.team(), name);
+                case "kick" -> social(name, "Исключение из " + msg.team(), name);
+                case "leader" -> social(name, "Новый лидер " + msg.team(), name);
+                case "disband" -> social("", heading, "Команда распущена");
+            }
             return;
         }
         int old = count;
@@ -143,7 +154,10 @@ public final class TogetherHud {
         if (!gained) { fill = fraction(); return; }
         if (!team.isEmpty()) award(msg.actor(), msg.title(), msg.earned());
         if (opened != null) unlock(opened, n);
-        for (int threshold : MILESTONES) if (old < threshold && count >= threshold) celebrate(threshold);
+        if (team.isEmpty()) {
+            int reached = Team.milestoneAt(count);
+            if (reached > old) celebrate(reached);
+        }
     }
 
     static int progressCount() { return count; }
@@ -172,22 +186,20 @@ public final class TogetherHud {
         ability = a;
         var item = a.getIcon();
         icon = new ItemStack(item == null ? Items.NETHER_STAR : item);
-        unlockAt = time;
+        unlockAt = milestoneAt != 0 && time - milestoneAt < 300 ? milestoneAt : time;
         if (!merge) play(SoundEvents.PLAYER_LEVELUP, 1.12f);
     }
 
     private static void celebrate(int value) {
         milestoneAt = now();
+        if (unlockAt != 0 && milestoneAt - unlockAt < 300) unlockAt = milestoneAt;
         milestone = value;
         play(SoundEvents.AMETHYST_BLOCK_CHIME, .85f);
     }
 
     private static void social(String name, String heading, String line) {
-        socialActor = name;
-        socialTitle = heading;
-        socialLine = line;
-        socialAt = now();
-        play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
+        if (notices.size() >= 4) notices.removeFirst();
+        notices.addLast(new Notice(name, heading, line));
     }
 
     private static void preview(long time) {
@@ -198,7 +210,7 @@ public final class TogetherHud {
             case 0 -> award("FoxBeta", Component.literal("Горячая штучка"), 1);
             case 1 -> award("", Component.empty(), 4);
             case 2 -> unlock(AbilityType.GET_INTO_BOAT, 1);
-            case 3 -> celebrate(250);
+            case 3 -> { unlock(AbilityType.OPEN_CHEST, 1); celebrate(250); }
             case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
             case 5 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
             default -> { demoAt = 0; clearEvents(); }
@@ -215,10 +227,17 @@ public final class TogetherHud {
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight();
         String label = demo ? "Foxes" : team.isEmpty() ? "Соло" : team;
+        boolean showMilestone = milestoneAt != 0 && time - milestoneAt < 3300;
+        boolean showAbility = unlockAt != 0 && time - unlockAt < 3300
+            && (!showMilestone || unlockAt >= milestoneAt - 300);
+        boolean centerBusy = showAbility || showMilestone;
+        boolean compact = h < 440;
         if (visible || demo) {
             float zoom = Math.min(scale / 100f, (w - 16) / 150f);
-            int x = right ? Math.round(w - 8 - 150 * zoom) : 8;
-            int y = right && !mc.player.getActiveEffects().isEmpty() ? 60 : 8;
+            boolean effects = !mc.player.getActiveEffects().isEmpty();
+            boolean drawRight = right && !(compact && centerBusy && effects);
+            int x = drawRight ? Math.round(w - 8 - 150 * zoom) : 8;
+            int y = drawRight && effects ? 60 : 8;
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x, y);
@@ -254,30 +273,55 @@ public final class TogetherHud {
             g.text(font, line, x + 8, y + 7, TEXT);
             g.text(font, plus, x + width - 8 - font.width(plus), y + 7, GOLD);
         }
-        boolean showAbility = unlockAt != 0 && time - unlockAt < 3400;
-        boolean showSocial = socialAt != 0 && time - socialAt < 3400;
-        if (showAbility || showSocial) {
+        if (centerBusy && compact && socialAt != 0 && time - socialAt < 3400) {
+            if (notices.size() < 4) notices.addFirst(new Notice(socialActor, socialTitle, socialLine));
+            socialAt = 0;
+        }
+        if (!(centerBusy && compact) && !notices.isEmpty() && (socialAt == 0 || time - socialAt >= 3400)) {
+            var notice = notices.removeFirst();
+            socialActor = notice.actor();
+            socialTitle = notice.heading();
+            socialLine = notice.line();
+            socialAt = time;
+            play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
+        }
+        if (socialAt != 0 && time - socialAt < 3400) {
             int x = right ? 8 : w - 166;
             int y = !right && !mc.player.getActiveEffects().isEmpty() ? 60 : 8;
             if (w < 182 + scale * 1.5f) y = Math.max(y, (right && !mc.player.getActiveEffects().isEmpty() ? 67 : 15) + Math.round(scale * .36f));
-            if (showAbility) {
-                int offset = slide(time - unlockAt, 3400);
-                String heading = unlocked == 1 ? "Способность открыта" : "Открыто способностей: " + unlocked;
-                toast(g, font, x, y - offset, heading, ability.getTitle().getString());
-                g.item(icon, x + 7, y + 8 - offset);
-                y += 38;
-            }
-            if (showSocial) {
-                y -= slide(time - socialAt, 3400);
-                toast(g, font, x, y, socialTitle, socialLine);
-                var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(socialActor);
-                if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 7, y + 8, 16);
-                else fox(g, x + 7, y + 8);
+            y -= slide(time - socialAt, 3400);
+            toast(g, font, x, y, socialTitle, socialLine);
+            var info = mc.getConnection() == null || socialActor.isEmpty() ? null : mc.getConnection().getPlayerInfo(socialActor);
+            if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 7, y + 8, 16);
+            else fox(g, x + 7, y + 8);
+        }
+        // Share the centre when a single achievement triggers both events.
+        int centerY = h / 2 - 20;
+        if (showAbility) {
+            long age = time - unlockAt;
+            String heading = unlocked == 1 ? "Способность открыта" : "Открыто способностей · " + unlocked;
+            String name = ability.getTitle().getString();
+            if (showMilestone) {
+                g.centeredText(font, fit(font, "Открыто · " + name + (unlocked > 1 ? "  +" + (unlocked - 1) : ""), w - 42),
+                    w / 2, centerY + 25, TEXT);
+            } else {
+                float pop = (float)Math.sin(Math.PI * Math.min(1, age / 360f));
+                float zoom = Math.min(1.38f + .12f * pop, (w - 28f) / 198f);
+                var pose = g.pose();
+                pose.pushMatrix();
+                pose.translate(w / 2f, centerY + slide(age, 3300));
+                pose.scale(zoom, zoom);
+                panel(g, -99, -18, 198, 36);
+                g.fill(-97, -16, -95, 16, GOLD);
+                g.item(icon, -88, -8);
+                g.text(font, fit(font, heading, 156), -64, -10, GOLD);
+                g.text(font, fit(font, name, 156), -64, 2, TEXT);
+                pose.popMatrix();
             }
         }
-        if (milestoneAt != 0 && time - milestoneAt < 3300) {
+        if (showMilestone) {
             long age = time - milestoneAt;
-            int y = h / 3 + slide(age, 3300);
+            int y = centerY + slide(age, 3300);
             g.centeredText(font, "✦  " + label + "  ✦", w / 2, y - 14, TEXT);
             var pose = g.pose();
             pose.pushMatrix();
@@ -287,6 +331,7 @@ public final class TogetherHud {
             g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
             pose.popMatrix();
             for (int i = 0; i < 18; i++) {
+                if (showAbility && i >= 2 && i <= 7) continue;
                 double angle = i * Math.PI / 9;
                 double radius = .65 + Math.min(1, age / 600.0) * .35;
                 int x = w / 2 + (int)(Math.cos(angle) * radius * 107);

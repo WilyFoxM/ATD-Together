@@ -114,12 +114,13 @@ final class TeamCommands {
             if (!member.equalsIgnoreCase(name(id)) && !id.toString().equalsIgnoreCase(member)) continue;
             if (action.equals("transfer")) {
                 invalidate(team);
+                if (!id.equals(team.leader())) Together.notifyMembers(server, team, "leader", name(id));
                 team.setLeader(id);
                 teams().markDirty();
                 return TeamService.Result.ok(Palette.text("Лидер команды — " + name(id)));
             }
             if (!admin && id.equals(team.leader())) return TeamService.Result.fail("Для выхода используйте /together leave.");
-            var result = TeamService.remove(server, id, name(id));
+            var result = TeamService.remove(server, id, name(id), true);
             var target = server.getPlayerList().getPlayer(id);
             if (target != null) target.sendSystemMessage(result.message());
             return result;

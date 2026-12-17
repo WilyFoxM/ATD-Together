@@ -34,6 +34,15 @@ def put(path, obj):
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(obj) if not isinstance(obj, str) else obj)
 put('pack.mcmeta', dict(pack=dict(min_format=[121, 0], max_format=[121, 0], description='probe')))
+# A reward-free tree lets one server command cross a milestone in a single tick.
+for i in range(100):
+    node = dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'),
+                title='step', description='step', announce_to_chat=False),
+                criteria=dict(done=dict(trigger='minecraft:impossible')))
+    if i:
+        del node['display']['background']
+        node['parent'] = 'blazeandcave:probe/step0'
+    put(f'data/blazeandcave/advancement/probe/step{i}.json', node)
 for adv in ['duo', 'later', 'solo']:
     put('data/blazeandcave/advancement/probe/' + adv + '.json', dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'), title=adv, description=adv, announce_to_chat=False), criteria={k: dict(trigger='minecraft:impossible') for k in ['a', 'b']}, rewards=dict(experience=7, function='probe:paid')))
 put('data/probe/function/paid.mcfunction', 'scoreboard players add @s probe 1\ngive @s minecraft:emerald 1\n')
@@ -101,6 +110,7 @@ class Bot:
         self.name = name
         self.views = queue.Queue()
         self.sequence, self.team_id = 0, ''
+        self.particles = 0
         self.tags = []
         self.lock_feedback = []
         self.feedback_complete = threading.Event()
@@ -154,6 +164,8 @@ class Bot:
                         self.feedback_complete.set()
                     if menu and i == 24 and b.startswith(st('achievetodo:team_view')):
                         self.views.put(b[len(st('achievetodo:team_view')):])
+                    if i == 48:
+                        self.particles += 1
                     if i == 45:
                         self.send(28, b)
                     elif i == 73:
@@ -342,6 +354,37 @@ try:
     team = save()['teams'][0]
     assert team['name'] == 'Owls' and team['leader'] == beta
     assert any((b'[Owls]' in msg and b'<' in msg for msg in a.tags))
+    milestone = channel + st('milestone') + st('Owls')
+    def check_milestone(bot, expected):
+        assert sum(m.startswith(milestone) for m in bot.msg) == expected
+        assert sum('достигла рубежа'.encode() in m for m in bot.msg) == expected
+    for bot in (a, b):
+        assert any(m.startswith(channel + st('leader') + st('Owls') + st('FoxBeta')) for m in bot.msg)
+    c = Bot('FoxGamma')
+    d = Bot('FoxDelta')
+    for bot in (c, d):
+        cmd('together admin add Owls ' + bot.name)
+    squad = (a, b, c, d)
+    if menu:
+        for bot in squad:
+            bot.menu()
+            assert len(bot.members) == 4 and bot.members[beta] == ('FoxBeta', True, True)
+            assert all(member[2] for member in bot.members.values())
+    before = [bot.particles for bot in squad]
+    cmd('advancement grant FoxAlpha from blazeandcave:probe/step0')
+    time.sleep(1)
+    assert save()['teams'][0]['milestone'] == 100
+    for bot, packets in zip(squad, before):
+        check_milestone(bot, 1)
+        assert bot.particles > packets, 'Missing unlock particles'
+    cmd('advancement revoke FoxAlpha from blazeandcave:probe/step0')
+    time.sleep(0.5)
+    save()
+    for bot in (c, d):
+        cmd('together admin kick Owls ' + bot.name)
+        bot.close()
+    assert len(save()['teams'][0]['members']) == 2
+    print('PASS four members, one milestone per client, one chat announcement and unlock particles')
     cmd('give FoxAlpha minecraft:smoker')
     time.sleep(0.7)
     save()
@@ -360,7 +403,12 @@ try:
         initial = next(msg for msg in bot.msg if msg.startswith(channel + st("progress")))
         assert initial.startswith(channel + st("progress") + st("Owls") + st(""))
         assert initial[-2] == 0 and initial[-1] >= 3, initial
-    print("PASS HUD restored immediately without replaying old notifications")
+    cmd('advancement grant FoxAlpha from blazeandcave:probe/step0')
+    time.sleep(1)
+    save()
+    for bot in (a, b):
+        check_milestone(bot, 0)
+    print("PASS HUD restored and no repeated milestone after revoke, restart and re-grant")
     for uid in [alpha, beta]:
         check(progress(uid), 'duo', 'ab')
         check(progress(uid), 'later', 'ab')
@@ -380,6 +428,7 @@ try:
     else:
         a.cmd('kick FoxBeta')
     data = save()
+    assert any(m.startswith(channel + st('kick') + st('Bears') + st('FoxBeta')) for m in a.msg)
     assert beta in data['pending_reset'] and beta in data['cooldowns']
     b = Bot('FoxBeta')
     b.cmd('create New')
@@ -414,6 +463,8 @@ try:
         a.cmd('leave')
     team = save()['teams'][0]
     assert team['leader'] == beta and team['members'] == [beta]
+    for kind, actor in [('leave', 'FoxAlpha'), ('leader', 'FoxBeta')]:
+        assert any(m.startswith(channel + st(kind) + st('Atlas') + st(actor)) for m in b.msg)
     cmd('together admin kick Atlas FoxBeta')
     assert not save()['teams']
     print('PASS admin add, leader leave, succession, admin kick, last member cleanup')

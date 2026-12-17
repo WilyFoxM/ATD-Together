@@ -16,14 +16,27 @@ public final class Team {
 	public static final int MAX_MEMBERS = 4;
 
 	// Only immutable data crosses the boundary to the file writer.
-	record Data(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress) {}
+	record Data(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress, int milestone) {}
 
 	private Map<String, Set<String>> savedProgress;
 
 	Data snapshot() {
 		if (savedProgress == null) savedProgress = Map.copyOf(progress);
-		return new Data(id, name, leader, List.copyOf(members), savedProgress);
+		return new Data(id, name, leader, List.copyOf(members), savedProgress, milestone);
 	}
+
+    // A team may lose criteria and cross the same threshold again, even after a restart.
+    private int milestone;
+
+    public static int milestoneAt(int count) {
+        return count < 100 ? 0 : count < 250 ? 100 : Math.min(1250, count / 250 * 250);
+    }
+
+    boolean advanceMilestone(int value) {
+        if (value <= milestone) return false;
+        milestone = value;
+        return true;
+    }
 
 	private final UUID id;
 	private String name;

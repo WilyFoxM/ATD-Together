@@ -18,15 +18,17 @@ Only the player completing the final criterion receives the advancement reward. 
 
 Progress is stored in the world under `atd-together/teams.json`. Back up existing worlds before testing. Multiplayer behavior is experimental.
 
-## HUD preview
+## Events and HUD preview
 
-Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone, a join and an invite for 21 seconds. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
+Unlocks show the ability icon and name. Particle bursts are visible to nearby teammates or to the player in solo mode. Team milestones at 100, 250, 500, 750, 1000 and 1250 advancements are announced in chat once per team. If one batch crosses several thresholds, only the highest is announced. Solo milestones stay private. HUD notifications also report departures, removals, leadership changes and disbanding.
+
+Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone with a simultaneous unlock, a join and an invite for 21 seconds. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
 
 Move the panel with `/atdhud left` or `/atdhud right`, resize with `/atdhud scale 100` (70–150), or hide the persistent panel with `/atdhud toggle`. Preferences persist in `config/atd-together-hud.properties`. Invitations have accept and decline actions in chat.
 
-## Two-player integration test
+## Multiplayer integration test
 
-Pass `--menu` after the server directory to exercise the menu protocol with two bots. This covers server responses and persistence. Check rendering and controls separately in the game client. To also check ability locks, build with `./gradlew build abilityProbeJar` and add `--probe`.
+Pass `--menu` after the server directory to exercise the menu protocol with two primary bots and two additional teammates for the milestone test. This covers server responses and persistence. Check rendering and controls separately in the game client. To also check ability locks, build with `./gradlew build abilityProbeJar` and add `--probe`.
 
 With JDK 25 on PATH or in JAVA_HOME and Python 3.10+, run `python tests/duo.py <fabric-server-directory>` after building. The prepared server directory must include `fabric-server-launch.jar`, an accepted `eula.txt`, Fabric API in `mods/` and BACAP in `world/datapacks/bacap.zip`. Use a single Together jar in `build/libs/`.
 
