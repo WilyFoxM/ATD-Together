@@ -28,6 +28,7 @@ final class TeamScreen extends Screen {
     private enum Page { HOME, CREATE, RENAME, INVITATION, PLAYERS, MANAGE, MEMBER, CONFIRM }
     private static final int WIDTH = 300, HEIGHT = 214;
     private static final int GREEN = 0xff9edb8a, RED = 0xffff8777, LINE = 0xff55463c, INSET = 0xff201c1e;
+    private static final int MANAGE_ROW = 74, ROW_STEP = 25;
     private static KeyMapping open;
     private static int sequence;
     private final ItemStack star = new ItemStack(Items.NETHER_STAR);
@@ -219,10 +220,10 @@ final class TeamScreen extends Screen {
             }
             case MANAGE -> {
                 if (leader()) {
-                    button(11, 45, 136, "Переименовать", true, () -> navigate(Page.RENAME));
+                    button(11, MANAGE_ROW, 136, "Переименовать", true, () -> navigate(Page.RENAME));
                     int row = 0;
                     for (var p : view.members()) if (!self(p)) {
-                        button(153, 68 + row++ * 26, 136, fit(font, p.name(), 124), false, () -> {
+                        button(153, MANAGE_ROW + row++ * ROW_STEP, 136, fit(font, p.name(), 124), false, () -> {
                             selected = p;
                             navigate(Page.MEMBER);
                         });
@@ -257,11 +258,14 @@ final class TeamScreen extends Screen {
                 g.pose().translate(getX(), getY());
                 g.pose().scale(scale, scale);
                 boolean gold = active && primary;
-                int edge = !active ? LINE : isHoveredOrFocused() ? TEXT : gold ? 0xffffce80 : 0xff897565;
+                boolean hover = active && isHoveredOrFocused();
+                int edge = !active ? LINE : hover ? TEXT : gold ? GOLD : 0xff897565;
+                int amber = hover ? 0xff975415 : 0xff80400e;
                 g.fill(0, 0, w, 22, 0xff141214);
                 g.fill(1, 1, w - 1, 20, edge);
-                g.fill(2, 2, w - 2, 19, !active ? INSET : gold ? GOLD : 0xff43393a);
-                g.centeredText(font, getMessage(), w / 2, 7, !active ? 0xff998f89 : gold ? 0xff321e12 : TEXT);
+                g.fill(2, 2, w - 2, 19, !active ? INSET : gold ? amber : 0xff43393a);
+                int labelX = (w - font.width(getMessage())) / 2;
+                g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
                 g.pose().popMatrix();
             }
         });
@@ -356,9 +360,11 @@ final class TeamScreen extends Screen {
             }
             case MANAGE -> {
                 if (leader()) {
-                    g.text(font, "Участники", 154, 50, GOLD);
-                    if (view.members().size() == 1) g.text(font, "Только вы", 154, 76, MUTED);
-                    g.text(font, "Вы лидер команды", 14, 85, TEXT);
+                    g.fill(149, 46, 150, 146, LINE);
+                    g.centeredText(font, "Команда", 79, 46, GOLD);
+                    g.centeredText(font, "Участники", 221, 46, GOLD);
+                    g.centeredText(font, "Вы лидер команды", 79, 59, MUTED);
+                    g.centeredText(font, view.members().size() == 1 ? "Только вы" : "Выберите игрока", 221, 59, MUTED);
                 } else line(g, 87, "Составом управляет лидер команды", MUTED);
             }
             case MEMBER -> line(g, 59, selected.online() ? "В сети" : "Не в сети", MUTED);
