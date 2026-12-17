@@ -2,7 +2,7 @@ package com.diskree.achievetodo.ability;
 
 import com.diskree.achievetodo.BuildConfig;
 import com.diskree.achievetodo.ability.generation.AbilityAdvancementsGenerator;
-import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.client.gui.AbilityUnlockedToastType;
 import com.diskree.achievetodo.client.gui.DesignCodePalette;
 import net.fabricmc.loader.api.FabricLoader;
@@ -275,18 +275,18 @@ public enum AbilityType {
 
     public Component buildUnlockProgressMessage(int leftCount) {
         return buildLockedMessagePrefix()
-            .append(AchieveToDoClient.translate("ability.left_to_unlock", leftCount))
+            .append(AchieveToDoMod.translate("ability.left_to_unlock", leftCount))
             .withStyle(DesignCodePalette.TEXT_COLOR);
     }
 
     public Component buildPermanentlyLockedMessage() {
         return buildLockedMessagePrefix()
-            .append(AchieveToDoClient.translate("ability.permanently_locked"))
+            .append(AchieveToDoMod.translate("ability.permanently_locked"))
             .withStyle(ChatFormatting.RED);
     }
 
     private MutableComponent buildLockedMessagePrefix() {
-        return AchieveToDoClient.translate("ability." + getName() + ".locked_message")
+        return AchieveToDoMod.translate("ability." + getName() + ".locked_message")
             .append("." + (FabricLoader.getInstance().isModLoaded("multilineactionbar") ? "\n" : " "));
     }
 
@@ -360,11 +360,11 @@ public enum AbilityType {
     }
 
     public @NotNull Component getTitle() {
-        return AchieveToDoClient.translate("ability." + getName() + ".name");
+        return AchieveToDoMod.translate("ability." + getName() + ".name");
     }
 
     public @NotNull Component getDescription() {
-        return AchieveToDoClient.translate("ability." + getName() + ".description");
+        return AchieveToDoMod.translate("ability." + getName() + ".description");
     }
 
     public int getChaosPriority() {

@@ -1,6 +1,5 @@
 package com.diskree.achievetodo.client;
 
-import com.diskree.achievetodo.BuildConfig;
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.client.render.VisionOverlay;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -113,7 +112,7 @@ public class AchieveToDoClient implements ClientModInitializer {
     }
 
     public static @NotNull MutableComponent translate(String keySuffix, Object... args) {
-        return Component.translatable(BuildConfig.MOD_ID + "." + keySuffix, args);
+        return AchieveToDoMod.translate(keySuffix, args);
     }
 
     @Override

@@ -1,6 +1,6 @@
 package com.diskree.achievetodo.ability;
 
-import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.AchieveToDoMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,13 +42,13 @@ public enum ProgressionModeType {
 
     public @NotNull Component getDisplayedText() {
         if (this == CHAOS) {
-            return AchieveToDoClient.translate("world_creation_tab.progression.chaos");
+            return AchieveToDoMod.translate("world_creation_tab.progression.chaos");
         }
         return Component.translatable("options.difficulty." + getName());
     }
 
     public @NotNull Component getTooltipText() {
-        return AchieveToDoClient.translate("world_creation_tab.progression." + getName() + ".tooltip");
+        return AchieveToDoMod.translate("world_creation_tab.progression." + getName() + ".tooltip");
     }
 
     public @NotNull String getName() {

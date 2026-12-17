@@ -1,6 +1,6 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
-import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.client.Utils;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.brigadier.ParseResults;
@@ -46,7 +46,7 @@ public class CommandManagerMixin {
             ServerPlayer player = source.getPlayer();
             if (player != null) {
                 player.sendSystemMessage(
-                    AchieveToDoClient.translate("suggest_install_advancements_search_mod")
+                    AchieveToDoMod.translate("suggest_install_advancements_search_mod")
                         .append(Component.literal(advancementsSearchModName).withStyle(style -> style
                             .withClickEvent(new ClickEvent.OpenUrl(
                                 URI.create(Utils.buildModrinthModUrl(advancementsSearchModName))

@@ -71,6 +71,7 @@ class Bot:
     def __init__(self, name):
         self.name = name
         self.tags = []
+        self.sneak_message = threading.Event()
         self.msg = []
         self.s = socket.create_connection(('127.0.0.1', port))
         self.f = self.s.makefile('rb')
@@ -109,6 +110,8 @@ class Bot:
                     elif i == 2:
                         print('cfg disconnect', b[:300])
                 else:
+                    if b'achievetodo.ability.sneak.locked_message' in b and b'achievetodo.ability.left_to_unlock' in b:
+                        self.sneak_message.set()
                     if i == 45:
                         self.send(28, b)
                     elif i == 73:
@@ -189,6 +192,12 @@ try:
     start()
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
+    # Protocol 777: grounded movement followed by Shift while SNEAK is still locked.
+    a.send(33, bytes([1]))
+    a.send(43, bytes([32]))
+    assert a.sneak_message.wait(4), "No locked-sneak feedback from dedicated server"
+    a.send(43, bytes([0]))
+    print("PASS dedicated server returned locked-sneak message")
     cmd('scoreboard objectives add probe dummy')
     cmd('scoreboard players set @a probe 0')
     cmd('experience set @a 0 levels')

@@ -9,6 +9,8 @@ import com.diskree.achievetodo.server.AchieveToDoServer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -37,6 +39,10 @@ public class AchieveToDoMod implements ModInitializer {
 
     public static AchieveToDoServer getServer() {
         return server;
+    }
+
+    public static @NotNull MutableComponent translate(String keySuffix, Object... args) {
+        return Component.translatable(BuildConfig.MOD_ID + "." + keySuffix, args);
     }
 
     public static @NotNull Identifier getIdentifier(String path) {

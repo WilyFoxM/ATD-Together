@@ -3,7 +3,6 @@ package com.diskree.achievetodo.ability.generation;
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.BuildConfig;
-import com.diskree.achievetodo.client.AchieveToDoClient;
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricAdvancementProvider;
 import net.minecraft.advancements.Advancement;
@@ -63,7 +62,7 @@ public class AbilityAdvancementsGenerator extends FabricAdvancementProvider {
             .display(new DisplayInfo(
                 new ItemStackTemplate(Items.BARRIER),
                 Component.literal(BuildConfig.MOD_NAME),
-                AchieveToDoClient.translate("description"),
+                AchieveToDoMod.translate("description"),
                 Optional.of(new ClientAsset.ResourceTexture(
                     Identifier.withDefaultNamespace("block/" + BuiltInRegistries.BLOCK.getKey(TAB_BACKGROUND).getPath())
                 )),
