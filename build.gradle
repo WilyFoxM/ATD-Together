@@ -41,11 +41,20 @@ processResources {
 }
 
 sourceSets {
+    abilityProbe {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
     main {
         resources.srcDirs += ['src/main/generated']
         resources.exclude 'java/**', '.cache/**'
         java.srcDirs += ['src/main/generated/java']
     }
+}
+
+tasks.register('abilityProbeJar', Jar) {
+    from sourceSets.abilityProbe.output
+    archiveFileName = 'ability-probe.jar'
+    destinationDirectory = layout.buildDirectory.dir('probe')
 }
 
 tasks.withType(JavaCompile).configureEach {

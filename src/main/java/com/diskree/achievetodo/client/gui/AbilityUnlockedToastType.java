@@ -1,6 +1,6 @@
 package com.diskree.achievetodo.client.gui;
 
-import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.AchieveToDoMod;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -20,7 +20,7 @@ public enum AbilityUnlockedToastType {
     LANDMARK;
 
     public @NotNull Component getToastTitle() {
-        return AchieveToDoClient.translate("ability_unlocked_toast." + getName())
+        return AchieveToDoMod.translate("ability_unlocked_toast." + getName())
             .append("!");
     }
 

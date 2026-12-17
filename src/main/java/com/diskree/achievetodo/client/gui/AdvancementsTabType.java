@@ -1,7 +1,6 @@
 package com.diskree.achievetodo.client.gui;
 
 import com.diskree.achievetodo.AchieveToDoMod;
-import com.diskree.achievetodo.client.AchieveToDoClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
@@ -41,7 +40,7 @@ public enum AdvancementsTabType {
     }
 
     public @NotNull Component getMystifiedTabTooltipText() {
-        return AchieveToDoClient.translate("advancements_tab_mystified_tooltip." + getName())
+        return AchieveToDoMod.translate("advancements_tab_mystified_tooltip." + getName())
             .withStyle(ChatFormatting.ITALIC)
             .withStyle(ChatFormatting.GRAY);
     }

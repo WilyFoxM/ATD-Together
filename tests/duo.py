@@ -18,6 +18,10 @@ for f in ['fabric-server-launch.jar', 'eula.txt', 'libraries', 'versions', '.fab
 (root / 'mods').mkdir()
 for p in [*Path('build/libs').glob('*.jar'), *src.glob('mods/fabric-api*.jar')]:
     shutil.copy(p, root / 'mods')
+# Build with gradlew build abilityProbeJar and pass --probe after the server directory.
+probe = '--probe' in sys.argv[2:]
+if probe:
+    shutil.copy('build/probe/ability-probe.jar', root / 'mods')
 packs = root / 'world/datapacks'
 packs.mkdir(parents=True)
 shutil.copy(src / 'world/datapacks/bacap.zip', packs)
@@ -71,6 +75,8 @@ class Bot:
     def __init__(self, name):
         self.name = name
         self.tags = []
+        self.lock_feedback = []
+        self.feedback_complete = threading.Event()
         self.sneak_message = threading.Event()
         self.msg = []
         self.s = socket.create_connection(('127.0.0.1', port))
@@ -112,6 +118,13 @@ class Bot:
                 else:
                     if b'achievetodo.ability.sneak.locked_message' in b and b'achievetodo.ability.left_to_unlock' in b:
                         self.sneak_message.set()
+                    if probe and b'.locked_message' in b:
+                        key = re.search(rb'achievetodo\.ability\.(\w+)\.locked_message', b)
+                        if key:
+                            self.lock_feedback.append((key[1], b'achievetodo.ability.left_to_unlock' in b,
+                                                       b'achievetodo.ability.permanently_locked' in b))
+                    if probe and b'atd_probe_complete' in b:
+                        self.feedback_complete.set()
                     if i == 45:
                         self.send(28, b)
                     elif i == 73:
@@ -198,6 +211,20 @@ try:
     assert a.sneak_message.wait(4), "No locked-sneak feedback from dedicated server"
     a.send(43, bytes([0]))
     print("PASS dedicated server returned locked-sneak message")
+    if probe:
+        b.lock_feedback.clear()
+        cmd('atdprobe')
+        print(wait('PASS landmark checks'))
+        result = wait('PASS ability checks')
+        print(result)
+        count = int(re.search(r'PASS ability checks (\d+)', result)[1])
+        cmd('say atd_probe_complete')
+        assert b.feedback_complete.wait(5), 'Missing packet barrier'
+        progress_keys = {key for key, left, permanent in b.lock_feedback if left and not permanent}
+        blocked = {key for key, left, permanent in b.lock_feedback if permanent and not left}
+        assert len(progress_keys) == count and progress_keys == blocked, (len(progress_keys), progress_keys ^ blocked)
+        assert len(b.lock_feedback) == 2 * count, 'Extra feedback for silent or unlocked abilities'
+        print('PASS both lock messages received for', count, 'abilities')
     cmd('scoreboard objectives add probe dummy')
     cmd('scoreboard players set @a probe 0')
     cmd('experience set @a 0 levels')

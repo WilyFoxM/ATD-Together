@@ -66,7 +66,7 @@ public class AchieveToDoMod implements ModInitializer {
         }
         return player instanceof ServerPlayer serverPlayer &&
             server != null &&
-            server.isAbilityLocked(serverPlayer, abilityType);
+            server.isAbilityLocked(serverPlayer, abilityType, checkOnly);
     }
 
     public static boolean isTargetInLockedLandmark(@Nullable Player actor, @NotNull Entity target) {
