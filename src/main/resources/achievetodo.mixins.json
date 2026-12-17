@@ -105,7 +105,7 @@
     "main.ScoreboardMixin$ScoreMixin",
     "main.SerializedChunkMixin",
     "main.ServerPlayerEntityMixin",
-    "main.ServerScoreboardMixin",
+    "main.PlayerAdvancementsMixin",
     "main.ServerWorldMixin",
     "main.ShearsItemMixin",
     "main.SheepEntityMixin",

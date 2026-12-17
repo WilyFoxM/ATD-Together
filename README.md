@@ -1,3 +1,15 @@
+# ATD: Together
+
+Fabric 26.3 team edition of [AchieveToDo](https://github.com/diskria-minecraft/achievetodo), based on [Averroesmc's port](https://github.com/Averroesmc/achievetodo/tree/port-26.3). The mod ID remains `achievetodo`. Install Together on both sides in place of the original.
+
+Build with JDK 25. Run `./gradlew runDatagen` first, then `./gradlew build`. Install Fabric API and BlazeandCave's Advancements Pack 1.21.1. Set `achievetodo-configName=normal` in server.properties before creating a world. Leave BACAP cooperative mode disabled.
+
+Use `/together create Foxes`, then `/together invite Player`. The invited player has five minutes to run `/together accept`. Joining replaces personal advancement progress with the team's. The leader can use `/together kick Player`. Leaving with `/together leave` or being kicked clears shared advancements and starts a one-hour cooldown. Teams have up to four members.
+
+Progress is stored in the world under `atd-together/teams.json`. Back up existing worlds before testing. Multiplayer behavior is experimental.
+
+## Upstream README
+
 # AchieveToDo
 
 Minecraft, but the world has stolen your abilities. Reclaim them one by one by completing BlazeandCave's advancements!

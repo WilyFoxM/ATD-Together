@@ -1,15 +1,15 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loomVersion}-SNAPSHOT"
+    id 'net.fabricmc.fabric-loom' version "${loomVersion}"
 }
 
 def modId = project.modName.toLowerCase()
-def repoUrl = "https://github.com/${author}/${modName}"
+def repoUrl = "https://github.com/WilyFoxM/ATD-Together"
 
 version = "mc${minMinecraftVersion}+${modVersion}"
 group = "com." + project.author
 
 base {
-    archivesName = modId
+    archivesName = 'atd-together'
 }
 
 repositories {
@@ -43,6 +43,7 @@ processResources {
 sourceSets {
     main {
         resources.srcDirs += ['src/main/generated']
+        resources.exclude 'java/**', '.cache/**'
         java.srcDirs += ['src/main/generated/java']
     }
 }

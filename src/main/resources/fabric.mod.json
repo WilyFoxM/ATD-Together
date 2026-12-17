@@ -2,10 +2,10 @@
 	"schemaVersion": 1,
 	"id": "${modId}",
 	"version": "${modVersion}",
-	"name": "${modName}",
-	"description": "Challenging mod with BlazeandCave's that makes advancements a part of the gameplay.",
+	"name": "ATD: Together",
+	"description": "Share advancement criteria and unlock abilities together with your team.",
 	"authors": [
-		"${author}"
+		"${author}", "Averroesmc", "WilyFoxM"
 	],
 	"contact": {
 		"sources": "${repoUrl}"

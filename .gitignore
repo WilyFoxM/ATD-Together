@@ -3,3 +3,7 @@
 build/
 run/
 src/main/generated/
+
+/internal/
+/server/
+*.log

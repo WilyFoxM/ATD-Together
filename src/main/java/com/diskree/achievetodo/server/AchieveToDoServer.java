@@ -28,7 +28,6 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.PlayerAdvancements;
-import net.minecraft.server.ServerScoreboard;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
@@ -38,15 +37,13 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.scores.DisplaySlot;
-import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
+import com.diskree.achievetodo.together.Together;
 
 public class AchieveToDoServer implements ServerModInitializer {
 
@@ -58,61 +55,6 @@ public class AchieveToDoServer implements ServerModInitializer {
 
     private final Map<TrackedScoreType, Map<UUID, Integer>> trackedScores = new HashMap<>();
     private final Map<TrackedStatisticsDataType, Map<UUID, Integer>> trackedStats = new HashMap<>();
-
-    public AdvancementsMode currentAdvancementsMode;
-    public Objective currentScoreboardObjective;
-    public DisplaySlot currentScoreboardDisplaySlot;
-
-    public void prepareScoreboard(ServerScoreboard scoreboard) {
-        AdvancementsMode oldAdvancementsMode = currentAdvancementsMode;
-        Objective oldScoreboardObjective = currentScoreboardObjective;
-        DisplaySlot oldScoreboardDisplaySlot = currentScoreboardDisplaySlot;
-
-        currentAdvancementsMode = null;
-        currentScoreboardObjective = null;
-        currentScoreboardDisplaySlot = null;
-
-        DisplaySlot[] slotPriority = {
-            DisplaySlot.SIDEBAR, DisplaySlot.LIST, DisplaySlot.BELOW_NAME
-        };
-        for (DisplaySlot displaySlot : slotPriority) {
-            Objective objective = scoreboard.getDisplayObjective(displaySlot);
-            if (objective != null) {
-                AdvancementsMode advancementsMode = AdvancementsMode.findByObjectiveName(objective.getName());
-                if (advancementsMode != null) {
-                    currentAdvancementsMode = advancementsMode;
-                    currentScoreboardObjective = objective;
-                    currentScoreboardDisplaySlot = displaySlot;
-                    break;
-                }
-            }
-        }
-        if (currentAdvancementsMode == null ||
-            currentScoreboardObjective == null ||
-            currentScoreboardDisplaySlot == null
-        ) {
-            AchieveToDoMod.logger.error(
-                "Can't find scoreboard objective with advancements counter! " +
-                    "Please check that BACAP datapack is installed " +
-                    "and enable advancements counter in the sidebar, tab list or below player names."
-            );
-            return;
-        }
-        if (currentAdvancementsMode != oldAdvancementsMode ||
-            currentScoreboardObjective != oldScoreboardObjective ||
-            currentScoreboardDisplaySlot != oldScoreboardDisplaySlot
-        ) {
-            AchieveToDoMod.logger.info(
-                "Scoreboard objective with advancements counter found: advancements mode = {}, objective name = {}, display slot = {}",
-                currentAdvancementsMode,
-                currentScoreboardObjective.getName(),
-                currentScoreboardDisplaySlot
-            );
-            for (ServerPlayer serverPlayer : scoreboard.server.getPlayerList().getPlayers()) {
-                updateObtainedCount(scoreboard, serverPlayer);
-            }
-        }
-    }
 
     public void setObtainedCount(@NotNull ServerPlayer player, int obtainedCount) {
         if (isNotReady()) {
@@ -201,10 +143,7 @@ public class AchieveToDoServer implements ServerModInitializer {
     }
 
     public boolean isNotReady() {
-        return abilitiesConfiguration == null ||
-            currentAdvancementsMode == null ||
-            currentScoreboardObjective == null ||
-            currentScoreboardDisplaySlot == null;
+        return abilitiesConfiguration == null;
     }
 
     public boolean isAbilityLocked(@NotNull ServerPlayer player, @NotNull AbilityType abilityType) {
@@ -393,6 +332,7 @@ public class AchieveToDoServer implements ServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        Together.register();
         registerInternalDataPacks();
         registerPayloads();
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -410,9 +350,6 @@ public class AchieveToDoServer implements ServerModInitializer {
             playersByLockedLandmarkTypes.clear();
             trackedScores.clear();
             trackedStats.clear();
-            currentAdvancementsMode = null;
-            currentScoreboardObjective = null;
-            currentScoreboardDisplaySlot = null;
         });
 
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> onChunkLoadedStatusChanged(world, chunk, true));
@@ -425,10 +362,11 @@ public class AchieveToDoServer implements ServerModInitializer {
                 return;
             }
             ServerPlayNetworking.send(player, new SyncAbilitiesConfigurationPayload(abilitiesConfiguration));
-            updateObtainedCount(server.getScoreboard(), player);
+            Together.join(player);
             ScoreHolder scoreHolder = ScoreHolder.forNameOnly(player.getScoreboardName());
             Scoreboard scoreboard = player.level().getScoreboard();
             for (var entry : TrackedScoreType.SCORES.entrySet()) {
+                if (scoreboard.getObjective(entry.getKey()) == null) continue;
                 ReadOnlyScoreInfo scoreboardScore = scoreboard.getPlayerScoreInfo(
                     scoreHolder, scoreboard.getObjective(entry.getKey())
                 );
@@ -513,39 +451,6 @@ public class AchieveToDoServer implements ServerModInitializer {
         if (landmarks != null) {
             onLandmarksLoadedStatusChanged(world, chunk.getPos(), landmarks, isLoaded);
         }
-    }
-
-    private void updateObtainedCount(ServerScoreboard scoreboard, @NotNull ServerPlayer player) {
-        if (isNotReady()) {
-            return;
-        }
-        int count = 0;
-        String playerName = player.getScoreboardName();
-        if (currentAdvancementsMode.isTeamsMode()) {
-            PlayerTeam team = scoreboard.getPlayersTeam(playerName);
-            if (team == null) {
-                AchieveToDoMod.logger.warn("Player [{}] is not a member of any team!", playerName);
-                return;
-            }
-            for (String teamMemberName : team.getPlayers()) {
-                ReadOnlyScoreInfo teamMemberScore = scoreboard.getPlayerScoreInfo(
-                    ScoreHolder.forNameOnly(teamMemberName),
-                    currentScoreboardObjective
-                );
-                if (teamMemberScore != null) {
-                    count += teamMemberScore.value();
-                }
-            }
-        } else {
-            ReadOnlyScoreInfo playerScore = scoreboard.getPlayerScoreInfo(
-                ScoreHolder.forNameOnly(playerName),
-                currentScoreboardObjective
-            );
-            if (playerScore != null) {
-                count = playerScore.value();
-            }
-        }
-        setObtainedCount(player, count);
     }
 
     private void demystifyAbility(@NotNull ServerPlayer player, @NotNull AbilityType ability) {
