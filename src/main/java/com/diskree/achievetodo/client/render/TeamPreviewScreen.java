@@ -30,6 +30,11 @@ final class TeamPreviewScreen extends Screen {
     private final ItemStack letter = new ItemStack(Items.PAPER);
     private boolean inTeam;
     private int x, y;
+    private float scale;
+
+    private int scaled(int units) {
+        return Math.round(units * scale);
+    }
 
     static void register(BooleanSupplier hasTeam) {
         open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.achievetodo.team_menu",
@@ -64,28 +69,34 @@ final class TeamPreviewScreen extends Screen {
 
     @Override
     protected void init() {
-        x = (width - WIDTH) / 2;
-        y = (height - HEIGHT) / 2;
+        // Keep the entire preview, including its switch, inside the scaled GUI.
+        scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 12f) / HEIGHT));
+        x = (width - scaled(WIDTH)) / 2;
+        y = (height - scaled(HEIGHT)) / 2;
         addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose())
-            .bounds(x + 270, y + 10, 20, 20).tooltip(Tooltip.create(Component.translatable("gui.close"))).build());
+            .bounds(x + scaled(270), y + scaled(10), scaled(20), scaled(20)).tooltip(Tooltip.create(Component.translatable("gui.close"))).build());
         action(11, inTeam ? "Пригласить" : "Создать команду", true);
         action(153, inTeam ? "Управление" : "Приглашения (1)", false);
         addRenderableWidget(Button.builder(Component.literal(inTeam ? "Показать соло" : "Показать команду"), b -> {
             inTeam = !inTeam;
             rebuildWidgets();
-        }).bounds(x + 153, y + 194, 136, 20).build());
+        }).bounds(x + scaled(153), y + scaled(194), scaled(136), scaled(20)).build());
     }
 
     private void action(int left, String label, boolean primary) {
-        var button = new Button(x + left, y + 154, 136, 22, Component.literal(label), b -> {}, labelSupplier -> labelSupplier.get()) {
+        var button = new Button(x + scaled(left), y + scaled(154), scaled(136), scaled(22),
+            Component.literal(label), b -> {}, labelSupplier -> labelSupplier.get()) {
             @Override
             protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-                int l = getX(), t = getY();
+                g.pose().pushMatrix();
+                g.pose().translate(getX(), getY());
+                g.pose().scale(scale, scale);
                 int edge = isHoveredOrFocused() ? TEXT : primary ? 0xffffce80 : 0xff897565;
-                g.fill(l, t, l + 136, t + 22, 0xff141214);
-                g.fill(l + 1, t + 1, l + 135, t + 20, edge);
-                g.fill(l + 2, t + 2, l + 134, t + 19, primary ? GOLD : 0xff43393a);
-                g.centeredText(font, getMessage(), l + 68, t + 7, primary ? 0xff321e12 : TEXT);
+                g.fill(0, 0, 136, 22, 0xff141214);
+                g.fill(1, 1, 135, 20, edge);
+                g.fill(2, 2, 134, 19, primary ? GOLD : 0xff43393a);
+                g.centeredText(font, getMessage(), 68, 7, primary ? 0xff321e12 : TEXT);
+                g.pose().popMatrix();
             }
         };
         button.setTooltip(Tooltip.create(Component.literal("Макет · действие пока недоступно")));
@@ -95,6 +106,11 @@ final class TeamPreviewScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        // Scale artwork around the panel origin. Widgets use real GUI coordinates for hit testing.
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-x, -y);
         panel(g, x, y, WIDTH, 186);
         g.fill(x + 3, y + 3, x + 297, y + 38, INSET);
         g.fill(x + 3, y + 38, x + 297, y + 39, LINE);
@@ -109,6 +125,7 @@ final class TeamPreviewScreen extends Screen {
         if (inTeam) roster(g);
         else invitation(g);
         g.centeredText(font, "Макет · " + (inTeam ? "команда" : "соло"), x + 79, y + 200, TEXT);
+        g.pose().popMatrix();
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
