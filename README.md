@@ -4,6 +4,10 @@ Fabric 26.3 team edition of [AchieveToDo](https://github.com/diskria-minecraft/a
 
 Build with JDK 25. Run `./gradlew runDatagen` first, then `./gradlew build`. Install Fabric API and BlazeandCave's Advancements Pack 1.21.1. Set `achievetodo-configName=normal` in server.properties before creating a world. Leave BACAP cooperative mode disabled.
 
+## Team menu
+
+Press **K** in a world to open the team menu. The key can be changed in Controls. Solo players can create a team with a name of one to five Latin letters or respond to the latest invitation. A new invitation replaces the previous one. The menu shows live progress, the next ability and up to four members. Leaders can invite available players, rename the team, transfer leadership or remove a member. Joining, leaving, kicking and transferring leadership require confirmation in the menu.
+
 Use `/together create Foxes`, then `/together invite Player`. The invited player has five minutes to run `/together accept`. Joining replaces personal advancement progress with the team's. The leader can use `/together kick Player`. Leaving with `/together leave` or being kicked clears shared advancements and starts a one-hour cooldown. Teams have up to four members.
 
 Use `/together list` and `/together info [team]` to inspect teams. Leaders can use `/together rename <name>`, `/together transfer <member>` and `/together kick <member>`. Offline members can be addressed by their last known name or UUID. The oldest remaining member takes over if the leader leaves. The number beside a player name counts completed shared advancements.
@@ -21,6 +25,8 @@ Install the same build on the client and server. In a world, run `/atdhud demo` 
 Move the panel with `/atdhud left` or `/atdhud right`, resize with `/atdhud scale 100` (70–150), or hide the persistent panel with `/atdhud toggle`. Preferences persist in `config/atd-together-hud.properties`. Invitations have accept and decline actions in chat.
 
 ## Two-player integration test
+
+Pass `--menu` after the server directory to exercise the menu protocol with two bots. This covers server responses and persistence. Check rendering and controls separately in the game client. To also check ability locks, build with `./gradlew build abilityProbeJar` and add `--probe`.
 
 With JDK 25 on PATH or in JAVA_HOME and Python 3.10+, run `python tests/duo.py <fabric-server-directory>` after building. The prepared server directory must include `fabric-server-launch.jar`, an accepted `eula.txt`, Fabric API in `mods/` and BACAP in `world/datapacks/bacap.zip`. Use a single Together jar in `build/libs/`.
 

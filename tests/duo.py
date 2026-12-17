@@ -1,4 +1,5 @@
 """Run from the repo root after building. Pass a prepared Fabric 26.3 server directory.
+Add --menu to exercise menu packets, or omit it to use chat commands.
 Only launcher, dependencies, EULA, Fabric API and BACAP are copied into a fresh loopback world.
 """
 import socket, struct, uuid, threading, subprocess, time, shutil, json, os, sys, queue, tempfile
@@ -19,6 +20,7 @@ for f in ['fabric-server-launch.jar', 'eula.txt', 'libraries', 'versions', '.fab
 for p in [*Path('build/libs').glob('*.jar'), *src.glob('mods/fabric-api*.jar')]:
     shutil.copy(p, root / 'mods')
 # Build with gradlew build abilityProbeJar and pass --probe after the server directory.
+menu = '--menu' in sys.argv[2:]
 probe = '--probe' in sys.argv[2:]
 if probe:
     shutil.copy('build/probe/ability-probe.jar', root / 'mods')
@@ -67,6 +69,29 @@ class Bot:
         self.send(7, st('together ' + s))
         time.sleep(0.45)
 
+    def menu(self, action='view', value='', ok=True, team_id=None):
+        import io
+        actions = 'view players create invite accept decline rename transfer kick leave'.split()
+        self.sequence += 1
+        self.send(22, st("achievetodo:team_request") + vi(self.sequence) + vi(actions.index(action))
+                  + st(self.team_id if team_id is None else team_id) + st(value))
+        f = io.BytesIO(self.views.get(timeout=5))
+        def string():
+            return f.read(read(f)).decode()
+        def people():
+            result = {}
+            for _ in range(read(f)):
+                player_id = str(uuid.UUID(bytes=f.read(16)))
+                result[player_id] = (string(), bool(read(f)), bool(read(f)))
+            return result
+        assert read(f) == self.sequence
+        success, message = bool(read(f)), string()
+        assert success == ok, (action, message)
+        self.team_id, self.team_name, self.members = string(), string(), people()
+        self.invitation, self.inviter, self.token = string(), string(), string()
+        self.candidates = people()
+        assert not f.read()
+
     def close(self):
         self.s.shutdown(2)
         self.s.close()
@@ -74,6 +99,8 @@ class Bot:
 
     def __init__(self, name):
         self.name = name
+        self.views = queue.Queue()
+        self.sequence, self.team_id = 0, ''
         self.tags = []
         self.lock_feedback = []
         self.feedback_complete = threading.Event()
@@ -125,6 +152,8 @@ class Bot:
                                                        b'achievetodo.ability.permanently_locked' in b))
                     if probe and b'atd_probe_complete' in b:
                         self.feedback_complete.set()
+                    if menu and i == 24 and b.startswith(st('achievetodo:team_view')):
+                        self.views.put(b[len(st('achievetodo:team_view')):])
                     if i == 45:
                         self.send(28, b)
                     elif i == 73:
@@ -231,15 +260,40 @@ try:
     cmd('experience set @a 0 points')
     grant('FoxAlpha', 'duo a')
     grant('FoxBeta', 'solo a')
-    a.cmd('create Foxes')
+    if menu:
+        a.menu('create', 'Bad1', ok=False)
+        a.menu('create', 'Foxes')
+        a.menu('players')
+        assert len(a.candidates) == 1 and a.team_name == 'Foxes'
+        target_id = next(iter(a.candidates))
+        a.menu('invite', target_id)
+        b.menu()
+        assert b.invitation == 'Foxes' and b.inviter == 'FoxAlpha'
+        previous_token = b.token
+        a.menu('invite', target_id)
+        b.menu('accept', previous_token, ok=False)
+        assert not b.members and b.token and b.token != previous_token
+        b.menu('decline', b.token)
+        assert not b.token
+    else:
+        a.cmd('create Foxes')
     a.cmd('invite FoxBeta')
-    token = re.search(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg)).group(1).decode()
+    token = re.findall(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg))[-1].decode()
     b.cmd('decline ' + token)
     b.cmd('accept ' + token)
     assert len(save()['teams'][0]['members']) == 1
     a.cmd('invite FoxBeta')
     token = re.findall(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg))[-1].decode()
-    b.cmd('accept ' + token)
+    if menu:
+        b.menu()
+        assert b.token == token
+        b.menu('accept', token)
+        assert len(b.members) == 2 and not b.token
+        b.menu('rename', 'Nope', ok=False)
+        b.menu('leave', team_id=str(uuid.uuid4()), ok=False)
+        print('PASS menu create, players, invite, decline, accept, permissions and stale team')
+    else:
+        b.cmd('accept ' + token)
     data = save()
     team = data['teams'][0]
     (alpha, beta) = team['members']
@@ -273,8 +327,14 @@ try:
         check(progress(uid), 'duo', 'a')
     grant('FoxBeta', 'duo b')
     paid('FoxBeta', 1)
-    a.cmd('rename Owls')
-    a.cmd('transfer FoxBeta')
+    if menu:
+        a.menu('rename', 'Owls')
+        a.menu('transfer', beta)
+        assert a.members[beta] == ('FoxBeta', True, True)
+        a.menu('kick', beta, ok=False)
+    else:
+        a.cmd('rename Owls')
+        a.cmd('transfer FoxBeta')
     b.cmd('info')
     b.cmd('list')
     assert any(b'/together info Owls' in msg for msg in b.msg)
@@ -312,7 +372,13 @@ try:
     assert save()['teams'][0]['leader'] == alpha
     b.close()
     wait('FoxBeta lost connection', 5)
-    a.cmd('kick FoxBeta')
+    if menu:
+        a.menu()
+        assert a.members[beta] == ('FoxBeta', False, False)
+        a.menu('kick', beta)
+        assert beta not in a.members
+    else:
+        a.cmd('kick FoxBeta')
     data = save()
     assert beta in data['pending_reset'] and beta in data['cooldowns']
     b = Bot('FoxBeta')
@@ -339,7 +405,13 @@ try:
     a.cmd('create Atlas')
     cmd('together admin add Atlas FoxBeta')
     assert save()['teams'][0]['members'] == [alpha, beta]
-    a.cmd('leave')
+    if menu:
+        a.menu()
+        a.menu('leave')
+        assert not a.members and not a.team_id
+        print('PASS menu rename, transfer, offline kick, leave and succession')
+    else:
+        a.cmd('leave')
     team = save()['teams'][0]
     assert team['leader'] == beta and team['members'] == [beta]
     cmd('together admin kick Atlas FoxBeta')

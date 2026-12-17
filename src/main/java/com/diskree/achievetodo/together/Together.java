@@ -84,6 +84,7 @@ public final class Together {
     }
 
     public static void register() {
+        TeamMenu.register();
         ServerLifecycleEvents.SERVER_STARTING.register(s ->
             store = TeamStore.load(s.getWorldPath(LevelResource.ROOT).resolve("atd-together")));
         ServerLifecycleEvents.BEFORE_SAVE.register((s, flush, force) -> {

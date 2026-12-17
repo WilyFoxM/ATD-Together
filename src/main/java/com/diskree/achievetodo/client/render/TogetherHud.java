@@ -49,7 +49,7 @@ public final class TogetherHud {
     private static long now() { return System.nanoTime() / 1_000_000L; }
 
     public static void register() {
-        TeamPreviewScreen.register(() -> !team.isEmpty());
+        TeamScreen.register();
         if (Files.isRegularFile(FILE)) {
             try (var in = Files.newBufferedReader(FILE)) {
                 settings.load(in);
@@ -113,7 +113,7 @@ public final class TogetherHud {
             if (demoAt != 0) return;
             boolean invite = msg.kind().equals("invite");
             social(msg.actor(), invite ? "Приглашение в " + msg.team() : "Команда " + msg.team(),
-                invite ? "Ответить в чате" : msg.actor() + " в команде");
+                invite ? "Откройте меню команды" : msg.actor() + " в команде");
             return;
         }
         int old = count;
@@ -146,7 +146,10 @@ public final class TogetherHud {
         for (int threshold : MILESTONES) if (old < threshold && count >= threshold) celebrate(threshold);
     }
 
-    private static float fraction() { return goal == null ? 1f : (float)(count - previous) / (next - previous); }
+    static int progressCount() { return count; }
+    static int threshold() { return next; }
+    static AbilityType nextAbility() { return goal; }
+    static float fraction() { return goal == null ? 1f : (float)(count - previous) / (next - previous); }
 
     private static void play(SoundEvent sound, float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, .32f));
@@ -197,14 +200,14 @@ public final class TogetherHud {
             case 2 -> unlock(AbilityType.GET_INTO_BOAT, 1);
             case 3 -> celebrate(250);
             case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
-            case 5 -> social("FoxBeta", "Приглашение в Foxes", "Ответить в чате");
+            case 5 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
             default -> { demoAt = 0; clearEvents(); }
         }
     }
 
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.screen() instanceof TeamPreviewScreen || mc.player == null || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
+        if (mc.gui.screen() instanceof TeamScreen || mc.player == null || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
         long time = now();
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;

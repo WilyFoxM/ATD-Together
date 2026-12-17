@@ -147,6 +147,8 @@ public final class TeamStore {
 		return Collections.unmodifiableCollection(teams.values());
 	}
 
+	Team byId(UUID id) { return teams.get(id); }
+
 	public @Nullable Team teamOf(UUID player) {
 		return teamByPlayer.get(player);
 	}

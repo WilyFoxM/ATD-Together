@@ -3,6 +3,7 @@ package com.diskree.achievetodo;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.ability.DimensionType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
+import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.DemystifyAbilityPayload;
 import com.diskree.achievetodo.networking.s2c.*;
 import com.diskree.achievetodo.server.AchieveToDoServer;
@@ -107,6 +108,8 @@ public class AchieveToDoMod implements ModInitializer {
     }
 
     private static void registerPayloads() {
+        PayloadTypeRegistry.serverboundPlay().register(TeamRequest.ID, TeamRequest.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TeamView.ID, TeamView.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TogetherHudPayload.ID, TogetherHudPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
             DemystifyAbilityPayload.ID,
