@@ -29,7 +29,7 @@ import java.util.Properties;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public final class TogetherHud {
-    private static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
+    static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
     private static final int[] MILESTONES = {100, 250, 500, 750, 1000, 1250};
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("atd-together-hud.properties");
     private static final Properties settings = new Properties();
@@ -49,6 +49,7 @@ public final class TogetherHud {
     private static long now() { return System.nanoTime() / 1_000_000L; }
 
     public static void register() {
+        TeamPreviewScreen.register(() -> !team.isEmpty());
         if (Files.isRegularFile(FILE)) {
             try (var in = Files.newBufferedReader(FILE)) {
                 settings.load(in);
@@ -203,7 +204,7 @@ public final class TogetherHud {
 
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
+        if (mc.gui.screen() instanceof TeamPreviewScreen || mc.player == null || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
         long time = now();
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;
@@ -298,7 +299,7 @@ public final class TogetherHud {
         return Math.round(8 * (1 - t) * (1 - t));
     }
 
-    private static String fit(Font font, String text, int width) {
+    static String fit(Font font, String text, int width) {
         if (font.width(text) <= width) return text;
         return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
     }
@@ -310,14 +311,14 @@ public final class TogetherHud {
         g.text(font, fit(font, line, 124), x + 28, y + 18, TEXT);
     }
 
-    private static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y + 2, x + w, y + h + 2, 0x660c0a0a);
         g.fill(x, y, x + w, y + h, 0xff181519);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xff68584a);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xff282324);
     }
 
-    private static void fox(GuiGraphicsExtractor g, int x, int y) {
+    static void fox(GuiGraphicsExtractor g, int x, int y) {
         g.fill(x + 1, y + 1, x + 5, y + 7, GOLD);
         g.fill(x + 11, y + 1, x + 15, y + 7, GOLD);
         g.fill(x + 1, y + 4, x + 15, y + 11, 0xffed903c);
