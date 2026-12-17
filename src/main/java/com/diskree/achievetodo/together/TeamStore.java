@@ -2,53 +2,34 @@ package com.diskree.achievetodo.together;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
+import com.google.gson.Strictness;
+import com.google.gson.annotations.SerializedName;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
-/**
- * All teams of the world, persisted as JSON in {@code <world>/zhbh/teams.json}.
- * Our own file instead of vanilla SavedData: no datafixer involved and admins can read it.
- */
+/** Server-thread state. Only immutable snapshots are passed to the single background writer. */
 public final class TeamStore {
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
-	private record Snapshot(List<Team> teams, List<UUID> pendingReset, Map<UUID, Long> cooldowns) {
-		static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
-			Team.CODEC.listOf().optionalFieldOf("teams", List.of()).forGetter(Snapshot::teams),
-			UUIDUtil.STRING_CODEC.listOf().optionalFieldOf("pending_reset", List.of()).forGetter(Snapshot::pendingReset),
-            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG).optionalFieldOf("cooldowns", Map.of()).forGetter(Snapshot::cooldowns)
-		).apply(i, Snapshot::new));
-	}
+	private record Snapshot(List<Team.Data> teams, @SerializedName("pending_reset") List<UUID> pendingReset,
+							Map<UUID, Long> cooldowns) {}
 
 	private final Path file;
 	private final Map<UUID, Team> teams = new LinkedHashMap<>();
 	private final Map<UUID, Team> teamByPlayer = new HashMap<>();
-	/** Players removed from a team while offline: their advancements are reset on next join. */
 	private final Set<UUID> pendingReset = new HashSet<>();
+	final Map<UUID, Long> cooldowns = new HashMap<>();
 	private boolean dirty;
-    final Map<UUID, Long> cooldowns = new HashMap<>();
+	private boolean requested;
+	private CompletableFuture<Void> writing;
 
 	private TeamStore(Path file) {
 		this.file = file;
@@ -56,13 +37,27 @@ public final class TeamStore {
 
 	public static TeamStore load(Path dir) {
 		TeamStore store = new TeamStore(dir.resolve("teams.json"));
-		if (Files.isRegularFile(store.file)) {
-			try (Reader reader = Files.newBufferedReader(store.file, StandardCharsets.UTF_8)) {
-				JsonElement json = JsonParser.parseReader(reader);
-				Snapshot snapshot = Snapshot.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
-				snapshot.teams().forEach(store::put);
-                store.cooldowns.putAll(snapshot.cooldowns());
-				store.pendingReset.addAll(snapshot.pendingReset());
+		if (!Files.notExists(store.file)) {
+			try (var reader = Files.newBufferedReader(store.file)) {
+				// Bind directly from the reader. Legacy codecs omitted empty collections.
+				Snapshot snapshot = Objects.requireNonNull(GSON.fromJson(reader, Snapshot.class));
+				if (snapshot.teams != null) {
+					for (var data : snapshot.teams) {
+						if (data.id() == null || data.name() == null || data.leader() == null ||
+							!data.members().contains(data.leader()) || store.teams.containsKey(data.id()) ||
+							data.members().stream().anyMatch(store.teamByPlayer::containsKey)) {
+							throw new IllegalArgumentException("Invalid or duplicate team " + data.id());
+						}
+						Team team = new Team(data.id(), data.name(), data.leader(), List.copyOf(data.members()),
+							data.progress() == null ? Map.of() : data.progress());
+						// Prime the cache before ticks begin, so the first autosave only copies changed teams.
+						team.snapshot();
+						store.put(team);
+					}
+				}
+				if (snapshot.cooldowns != null) store.cooldowns.putAll(Map.copyOf(snapshot.cooldowns));
+				if (snapshot.pendingReset != null) store.pendingReset.addAll(List.copyOf(snapshot.pendingReset));
+				store.dirty = false;
 			} catch (Exception e) {
 				throw new IllegalStateException("Failed to read " + store.file + ", refusing to start with lost teams", e);
 			}
@@ -72,24 +67,56 @@ public final class TeamStore {
 	}
 
 	public void saveIfDirty() {
-		if (dirty) {
-			save();
+		requested = true;
+		poll();
+	}
+
+	// Coalesce overlapping autosaves without queuing a backlog of snapshots.
+	void poll() {
+		if (writing != null) {
+			if (!writing.isDone()) return;
+			finishWrite();
+		}
+		if (!requested) return;
+		requested = false;
+		if (!dirty) return;
+		long now = System.currentTimeMillis();
+		cooldowns.values().removeIf(until -> until <= now);
+		var snapshot = new Snapshot(teams.values().stream().map(Team::snapshot).toList(),
+			List.copyOf(pendingReset), Map.copyOf(cooldowns));
+		writing = CompletableFuture.runAsync(() -> write(snapshot), Thread.ofVirtual().name("ATD team save")::start);
+		dirty = false;
+	}
+
+	private void finishWrite() {
+		try {
+			writing.join();
+		} catch (CompletionException e) {
+			dirty = true;
+			Together.LOGGER.error("Failed to save teams to {}", file, e.getCause());
+		} finally {
+			writing = null;
 		}
 	}
 
-	public void save() {
-		Snapshot snapshot = new Snapshot(List.copyOf(teams.values()), List.copyOf(pendingReset), cooldowns);
-		JsonElement json = Snapshot.CODEC.encodeStart(JsonOps.INSTANCE, snapshot).getOrThrow();
+	/** Explicit flush and shutdown must include changes made during a previous save. */
+	public void flush() {
+		if (writing != null) finishWrite();
+		saveIfDirty();
+		if (writing != null) finishWrite();
+		if (dirty) throw new IllegalStateException("Could not flush teams to " + file);
+	}
+
+	private void write(Snapshot snapshot) {
 		try {
 			Files.createDirectories(file.getParent());
 			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-				GSON.toJson(json, writer);
+			try (var writer = Files.newBufferedWriter(tmp)) {
+				GSON.toJson(snapshot, writer);
 			}
 			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			dirty = false;
 		} catch (IOException e) {
-			Together.LOGGER.error("Failed to save teams to {}", file, e);
+			throw new UncheckedIOException(e);
 		}
 	}
 
@@ -98,7 +125,7 @@ public final class TeamStore {
 	}
 
 	public Collection<Team> all() {
-		return teams.values();
+		return Collections.unmodifiableCollection(teams.values());
 	}
 
 	public @Nullable Team teamOf(UUID player) {

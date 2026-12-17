@@ -45,14 +45,18 @@ public final class Together {
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTING.register(s ->
             store = TeamStore.load(s.getWorldPath(LevelResource.ROOT).resolve("atd-together")));
-        ServerLifecycleEvents.BEFORE_SAVE.register((s, flush, force) -> store.saveIfDirty());
+        ServerLifecycleEvents.BEFORE_SAVE.register((s, flush, force) -> {
+            if (flush) store.flush();
+            else store.saveIfDirty();
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
-            if (store != null) store.saveIfDirty();
+            if (store != null) store.flush();
             store = null;
             dirty.clear();
             invites.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(s -> {
+            store.poll();
             if (dirty.isEmpty()) return;
             var updates = Set.copyOf(dirty);
             dirty.clear();

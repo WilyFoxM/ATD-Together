@@ -1,9 +1,5 @@
 package com.diskree.achievetodo.together;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -19,15 +15,15 @@ import java.util.UUID;
 public final class Team {
 	public static final int MAX_MEMBERS = 4;
 
-	public static final Codec<Team> CODEC = RecordCodecBuilder.create(i -> i.group(
-		UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(t -> t.id),
-		Codec.STRING.fieldOf("name").forGetter(t -> t.name),
-		UUIDUtil.STRING_CODEC.fieldOf("leader").forGetter(t -> t.leader),
-		UUIDUtil.STRING_CODEC.listOf().fieldOf("members").forGetter(t -> List.copyOf(t.members)),
-		Codec.unboundedMap(Codec.STRING, Codec.STRING.listOf())
-			.optionalFieldOf("progress", Map.of())
-			.forGetter(Team::progressForCodec)
-	).apply(i, Team::new));
+	// Only immutable data crosses the boundary to the file writer.
+	record Data(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress) {}
+
+	private Map<String, Set<String>> savedProgress;
+
+	Data snapshot() {
+		if (savedProgress == null) savedProgress = Map.copyOf(progress);
+		return new Data(id, name, leader, List.copyOf(members), savedProgress);
+	}
 
 	private final UUID id;
 	private String name;
@@ -37,12 +33,12 @@ public final class Team {
 	/** Advancement id -> obtained criteria. */
 	private final Map<String, Set<String>> progress = new HashMap<>();
 
-	public Team(UUID id, String name, UUID leader, List<UUID> members, Map<String, List<String>> progress) {
+	public Team(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress) {
 		this.id = id;
 		this.name = name;
 		this.leader = leader;
 		this.members = new ArrayList<>(members);
-		progress.forEach((adv, criteria) -> this.progress.put(adv, new LinkedHashSet<>(criteria)));
+		progress.forEach((adv, criteria) -> this.progress.put(adv, Set.copyOf(criteria)));
 	}
 
 	public static Team create(String name, UUID founder) {
@@ -95,22 +91,33 @@ public final class Team {
 	}
 
 	public Map<String, Set<String>> progress() {
-		return progress;
+		return java.util.Collections.unmodifiableMap(progress);
 	}
 
 	/** @return true if the criterion was not obtained by the team before. */
 	public boolean grant(String advancement, String criterion) {
-		return progress.computeIfAbsent(advancement, k -> new LinkedHashSet<>()).add(criterion);
+		Set<String> previous = criteria(advancement);
+		if (previous.contains(criterion)) return false;
+		var next = new LinkedHashSet<>(previous);
+		next.add(criterion);
+		progress.put(advancement, Set.copyOf(next));
+		savedProgress = null;
+		return true;
 	}
 
 	/** @return true if the team had the criterion. */
 	public boolean revoke(String advancement, String criterion) {
 		Set<String> criteria = progress.get(advancement);
-		if (criteria == null || !criteria.remove(criterion)) {
+		if (criteria == null || !criteria.contains(criterion)) {
 			return false;
 		}
-		if (criteria.isEmpty()) {
+		savedProgress = null;
+		if (criteria.size() == 1) {
 			progress.remove(advancement);
+		} else {
+			var next = new LinkedHashSet<>(criteria);
+			next.remove(criterion);
+			progress.put(advancement, Set.copyOf(next));
 		}
 		return true;
 	}
@@ -120,17 +127,12 @@ public final class Team {
 	}
 
 	void replaceProgress(Map<String, Set<String>> newProgress) {
+		savedProgress = null;
 		progress.clear();
 		newProgress.forEach((adv, criteria) -> {
 			if (!criteria.isEmpty()) {
-				progress.put(adv, new LinkedHashSet<>(criteria));
+				progress.put(adv, Set.copyOf(criteria));
 			}
 		});
-	}
-
-	private Map<String, List<String>> progressForCodec() {
-		Map<String, List<String>> out = new HashMap<>();
-		progress.forEach((adv, criteria) -> out.put(adv, List.copyOf(criteria)));
-		return out;
 	}
 }

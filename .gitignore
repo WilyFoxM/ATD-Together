@@ -7,3 +7,4 @@ src/main/generated/
 /internal/
 /server/
 *.log
+/logs/
