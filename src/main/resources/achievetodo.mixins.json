@@ -142,6 +142,8 @@
     "client.AdvancementsScreenMixin",
     "client.AdvancementTabMixin",
     "client.AdvancementToastMixin",
+    "client.ToastInstanceMixin",
+    "client.ToastManagerMixin",
     "client.AdvancementWidgetMixin",
     "client.ClientAdvancementManagerMixin",
     "client.ClientPlayerEntityMixin",

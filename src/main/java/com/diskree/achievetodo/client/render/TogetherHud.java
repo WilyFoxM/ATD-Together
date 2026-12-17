@@ -17,6 +17,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
@@ -31,18 +33,17 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public final class TogetherHud {
     static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
-    private record Notice(String actor, String heading, String line) {}
-    private static final java.util.ArrayDeque<Notice> notices = new java.util.ArrayDeque<>();
+    private static int toastGeneration;
+    private static final ToastStack.Timing timing = new ToastStack.Timing();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("atd-together-hud.properties");
     private static final Properties settings = new Properties();
     private static boolean visible = true, right;
     private static int scale = 100;
     private static String team = "";
-    private static int count = -1, previous, next, milestone, batch, unlocked;
-    private static AbilityType goal, ability;
-    private static ItemStack icon = ItemStack.EMPTY;
-    private static long awardAt, unlockAt, milestoneAt, socialAt, demoAt;
-    private static String actor = "", socialActor = "", socialTitle = "", socialLine = "";
+    private static int count = -1, previous, next, milestone, batch;
+    private static AbilityType goal;
+    private static long awardAt, milestoneAt, demoAt;
+    private static String actor = "";
     private static Component title = Component.empty();
     private static int demoStep = -1;
     private static float fill = 0;
@@ -106,9 +107,10 @@ public final class TogetherHud {
     }
 
     private static void clearEvents() {
-        awardAt = unlockAt = milestoneAt = socialAt = 0;
-        notices.clear();
-        batch = unlocked = 0;
+        awardAt = milestoneAt = 0;
+        timing.reset();
+        toastGeneration++;
+        batch = 0;
     }
 
     private static void receive(TogetherHudPayload msg) {
@@ -128,7 +130,7 @@ public final class TogetherHud {
             return;
         }
         int old = count;
-        if (!team.equals(msg.team()) && demoAt == 0) awardAt = unlockAt = milestoneAt = 0;
+        if (!team.equals(msg.team()) && demoAt == 0) awardAt = milestoneAt = 0;
         boolean gained = old >= 0 && team.equals(msg.team()) && msg.earned() > 0 && msg.total() > old && demoAt == 0;
         team = msg.team();
         count = msg.total();
@@ -180,30 +182,88 @@ public final class TogetherHud {
     }
 
     private static void unlock(AbilityType a, int amount) {
-        long time = now();
-        boolean merge = unlockAt != 0 && time - unlockAt < 2200;
-        unlocked = (merge ? unlocked : 0) + amount;
-        ability = a;
         var item = a.getIcon();
-        icon = new ItemStack(item == null ? Items.NETHER_STAR : item);
-        unlockAt = milestoneAt != 0 && time - milestoneAt < 300 ? milestoneAt : time;
-        if (!merge) play(SoundEvents.PLAYER_LEVELUP, 1.12f);
+        String heading = amount == 1 ? "Способность открыта" : "Открыто · " + amount;
+        addNotice("", heading, a.getTitle().getString(), new ItemStack(item == null ? Items.NETHER_STAR : item));
     }
 
     private static void celebrate(int value) {
         milestoneAt = now();
-        if (unlockAt != 0 && milestoneAt - unlockAt < 300) unlockAt = milestoneAt;
         milestone = value;
         play(SoundEvents.AMETHYST_BLOCK_CHIME, .85f);
     }
 
     private static void social(String name, String heading, String line) {
-        if (notices.size() >= 4) notices.removeFirst();
-        notices.addLast(new Notice(name, heading, line));
+        addNotice(name, heading, line, ItemStack.EMPTY);
+    }
+
+    private static void addNotice(String actor, String heading, String line, ItemStack icon) {
+        Minecraft.getInstance().gui.toastManager().addToast(new Notice(actor, heading, line, icon));
+    }
+
+    private static final class Notice implements Toast {
+        private final int generation = toastGeneration;
+        private final String actor, heading, line;
+        private final ItemStack icon;
+        private long duration;
+        private Visibility visibility = Visibility.SHOW;
+
+        Notice(String actor, String heading, String line, ItemStack icon) {
+            this.actor = actor;
+            this.heading = heading;
+            this.line = line;
+            this.icon = icon;
+        }
+
+        @Override public Visibility getWantedVisibility() { return visibility; }
+
+        @Override public void update(ToastManager manager, long elapsed) {
+            if (generation != toastGeneration) {
+                visibility = Visibility.HIDE;
+                return;
+            }
+            if (duration == 0) {
+                duration = timing.duration(now(), manager.getNotificationDisplayTimeMultiplier());
+                if (icon.isEmpty()) play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
+                else play(SoundEvents.PLAYER_LEVELUP, 1.12f);
+            }
+            if (elapsed >= duration) visibility = Visibility.HIDE;
+        }
+
+        @Override public void extractRenderState(GuiGraphicsExtractor g, Font font, long elapsed) {
+            if (generation != toastGeneration) return;
+            panel(g, 0, 0, width(), height() - 2);
+            g.fill(1, 2, 3, 28, GOLD);
+            g.text(font, fit(font, heading, 126), 27, 5, GOLD);
+            g.text(font, fit(font, line, 126), 27, 17, TEXT);
+            if (!icon.isEmpty()) {
+                g.item(icon, 7, 7);
+            } else {
+                var connection = Minecraft.getInstance().getConnection();
+                var info = connection == null || actor.isEmpty() ? null : connection.getPlayerInfo(actor);
+                if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), 7, 7, 16);
+                else fox(g, 7, 7);
+            }
+        }
+    }
+
+    public static int toastTop(int width) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.screen() != null) return 0;
+        boolean effects = !mc.player.getActiveEffects().isEmpty();
+        int top = effects ? 56 : 4;
+        if ((visible && count >= 0 || demoAt != 0) && !mc.getDebugOverlay().showDebugScreen()) {
+            float zoom = Math.min(scale / 100f, (width - 16) / 150f);
+            if (right || width < 172 + 150 * zoom)
+                top = Math.max(top, (right && effects ? 60 : 8) + Math.round(38 * zoom) + 4);
+        }
+        return top;
     }
 
     private static void preview(long time) {
-        int step = (int)((time - demoAt) / 3500);
+        long age = time - demoAt;
+        int step = (int)(age / 3500);
+        if (age >= 14000) step = age >= 21000 ? 7 : 4 + (int)Math.min(2, (age - 14000) / 800);
         if (step == demoStep) return;
         demoStep = step;
         switch (step) {
@@ -212,7 +272,8 @@ public final class TogetherHud {
             case 2 -> unlock(AbilityType.GET_INTO_BOAT, 1);
             case 3 -> { unlock(AbilityType.OPEN_CHEST, 1); celebrate(250); }
             case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
-            case 5 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
+            case 5 -> unlock(AbilityType.SPRINT, 1);
+            case 6 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
             default -> { demoAt = 0; clearEvents(); }
         }
     }
@@ -228,16 +289,11 @@ public final class TogetherHud {
         int w = g.guiWidth(), h = g.guiHeight();
         String label = demo ? "Foxes" : team.isEmpty() ? "Соло" : team;
         boolean showMilestone = milestoneAt != 0 && time - milestoneAt < 3300;
-        boolean showAbility = unlockAt != 0 && time - unlockAt < 3300
-            && (!showMilestone || unlockAt >= milestoneAt - 300);
-        boolean centerBusy = showAbility || showMilestone;
-        boolean compact = h < 440;
         if (visible || demo) {
             float zoom = Math.min(scale / 100f, (w - 16) / 150f);
             boolean effects = !mc.player.getActiveEffects().isEmpty();
-            boolean drawRight = right && !(compact && centerBusy && effects);
-            int x = drawRight ? Math.round(w - 8 - 150 * zoom) : 8;
-            int y = drawRight && effects ? 60 : 8;
+            int x = right ? Math.round(w - 8 - 150 * zoom) : 8;
+            int y = right && effects ? 60 : 8;
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x, y);
@@ -273,52 +329,7 @@ public final class TogetherHud {
             g.text(font, line, x + 8, y + 7, TEXT);
             g.text(font, plus, x + width - 8 - font.width(plus), y + 7, GOLD);
         }
-        if (centerBusy && compact && socialAt != 0 && time - socialAt < 3400) {
-            if (notices.size() < 4) notices.addFirst(new Notice(socialActor, socialTitle, socialLine));
-            socialAt = 0;
-        }
-        if (!(centerBusy && compact) && !notices.isEmpty() && (socialAt == 0 || time - socialAt >= 3400)) {
-            var notice = notices.removeFirst();
-            socialActor = notice.actor();
-            socialTitle = notice.heading();
-            socialLine = notice.line();
-            socialAt = time;
-            play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
-        }
-        if (socialAt != 0 && time - socialAt < 3400) {
-            int x = right ? 8 : w - 166;
-            int y = !right && !mc.player.getActiveEffects().isEmpty() ? 60 : 8;
-            if (w < 182 + scale * 1.5f) y = Math.max(y, (right && !mc.player.getActiveEffects().isEmpty() ? 67 : 15) + Math.round(scale * .36f));
-            y -= slide(time - socialAt, 3400);
-            toast(g, font, x, y, socialTitle, socialLine);
-            var info = mc.getConnection() == null || socialActor.isEmpty() ? null : mc.getConnection().getPlayerInfo(socialActor);
-            if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 7, y + 8, 16);
-            else fox(g, x + 7, y + 8);
-        }
-        // Share the centre when a single achievement triggers both events.
         int centerY = h / 2 - 20;
-        if (showAbility) {
-            long age = time - unlockAt;
-            String heading = unlocked == 1 ? "Способность открыта" : "Открыто способностей · " + unlocked;
-            String name = ability.getTitle().getString();
-            if (showMilestone) {
-                g.centeredText(font, fit(font, "Открыто · " + name + (unlocked > 1 ? "  +" + (unlocked - 1) : ""), w - 42),
-                    w / 2, centerY + 25, TEXT);
-            } else {
-                float pop = (float)Math.sin(Math.PI * Math.min(1, age / 360f));
-                float zoom = Math.min(1.38f + .12f * pop, (w - 28f) / 198f);
-                var pose = g.pose();
-                pose.pushMatrix();
-                pose.translate(w / 2f, centerY + slide(age, 3300));
-                pose.scale(zoom, zoom);
-                panel(g, -99, -18, 198, 36);
-                g.fill(-97, -16, -95, 16, GOLD);
-                g.item(icon, -88, -8);
-                g.text(font, fit(font, heading, 156), -64, -10, GOLD);
-                g.text(font, fit(font, name, 156), -64, 2, TEXT);
-                pose.popMatrix();
-            }
-        }
         if (showMilestone) {
             long age = time - milestoneAt;
             int y = centerY + slide(age, 3300);
@@ -331,7 +342,6 @@ public final class TogetherHud {
             g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
             pose.popMatrix();
             for (int i = 0; i < 18; i++) {
-                if (showAbility && i >= 2 && i <= 7) continue;
                 double angle = i * Math.PI / 9;
                 double radius = .65 + Math.min(1, age / 600.0) * .35;
                 int x = w / 2 + (int)(Math.cos(angle) * radius * 107);
@@ -350,13 +360,6 @@ public final class TogetherHud {
     static String fit(Font font, String text, int width) {
         if (font.width(text) <= width) return text;
         return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
-    }
-
-    private static void toast(GuiGraphicsExtractor g, Font font, int x, int y, String heading, String line) {
-        panel(g, x, y, 158, 33);
-        g.fill(x + 1, y + 2, x + 3, y + 31, GOLD);
-        g.text(font, fit(font, heading, 124), x + 28, y + 6, GOLD);
-        g.text(font, fit(font, line, 124), x + 28, y + 18, TEXT);
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {

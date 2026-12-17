@@ -22,7 +22,7 @@ Progress is stored in the world under `atd-together/teams.json`. Back up existin
 
 Unlocks show the ability icon and name. Particle bursts are visible to nearby teammates or to the player in solo mode. Team milestones at 100, 250, 500, 750, 1000 and 1250 advancements are announced in chat once per team. If one batch crosses several thresholds, only the highest is announced. Solo milestones stay private. HUD notifications also report departures, removals, leadership changes and disbanding.
 
-Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone with a simultaneous unlock, a join and an invite for 21 seconds. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
+Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone with a simultaneous unlock, and a stack of three notifications over 21 seconds. From second 14, a join, an unlock and an invitation arrive 800 ms apart. They share the upper-right stack with Minecraft toasts, newest first. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
 
 Move the panel with `/atdhud left` or `/atdhud right`, resize with `/atdhud scale 100` (70–150), or hide the persistent panel with `/atdhud toggle`. Preferences persist in `config/atd-together-hud.properties`. Invitations have accept and decline actions in chat.
 
