@@ -75,6 +75,7 @@ public final class TogetherHud {
                 TogetherHudPayload.ID, (msg, ctx) -> ctx.client().execute(() -> receive(msg)));
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
+                    Trailer.stop();
                     count = -1;
                     team = "";
                     goal = null;
@@ -85,10 +86,12 @@ public final class TogetherHud {
                 (dispatcher, registry) ->
                         dispatcher.register(
                                 literal("atdhud")
+                                        .then(Trailer.command())
                                         .then(
                                                 literal("demo")
                                                         .executes(
                                                                 c -> {
+                                                                    Trailer.stop();
                                                                     clearEvents();
                                                                     demoAt = now();
                                                                     demoStep = -1;
@@ -99,6 +102,7 @@ public final class TogetherHud {
                                                         .executes(
                                                                 c -> {
                                                                     demoAt = 0;
+                                                                    Trailer.stop();
                                                                     clearEvents();
                                                                     return 1;
                                                                 }))
@@ -164,6 +168,11 @@ public final class TogetherHud {
                         && !holder.id().getPath().startsWith("technical/"));
     }
 
+    static void stopDemo() {
+        demoAt = 0;
+        clearEvents();
+    }
+
     private static void clearEvents() {
         awardAt = milestoneAt = 0;
         timing.reset();
@@ -173,7 +182,7 @@ public final class TogetherHud {
 
     private static void receive(TogetherHudPayload msg) {
         if (!msg.kind().equals("progress")) {
-            if (demoAt != 0) return;
+            if (demoAt != 0 || Trailer.active()) return;
             String name = msg.actor();
             String heading = "Команда " + msg.team();
             switch (msg.kind()) {
@@ -195,7 +204,8 @@ public final class TogetherHud {
                         && team.equals(msg.team())
                         && msg.earned() > 0
                         && msg.total() > old
-                        && demoAt == 0;
+                        && demoAt == 0
+                        && !Trailer.active();
         team = msg.team();
         count = msg.total();
         if (old == count && !gained && goal != null) return;
@@ -288,7 +298,7 @@ public final class TogetherHud {
         Minecraft.getInstance().gui.toastManager().addToast(new Notice(actor, heading, line, icon));
     }
 
-    private static final class Notice implements Toast {
+    static final class Notice implements Toast {
         private final int generation = toastGeneration;
         private final String actor, heading, line;
         private final ItemStack icon;
@@ -467,26 +477,28 @@ public final class TogetherHud {
             g.text(font, line, x + 8, y + 7, TEXT);
             g.text(font, plus, x + width - 8 - font.width(plus), y + 7, GOLD);
         }
-        int centerY = h / 2 - 20;
-        if (showMilestone) {
-            long age = time - milestoneAt;
-            int y = centerY + slide(age, 3300);
-            g.centeredText(font, "✦  " + label + "  ✦", w / 2, y - 14, TEXT);
-            var pose = g.pose();
-            pose.pushMatrix();
-            pose.translate(w / 2f, y);
-            float factor = 1.8f + .18f * (float) Math.sin(Math.PI * Math.min(1, age / 340f));
-            pose.scale(factor, factor);
-            g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
-            pose.popMatrix();
-            for (int i = 0; i < 18; i++) {
-                double angle = i * Math.PI / 9;
-                double radius = .65 + Math.min(1, age / 600.0) * .35;
-                int x = w / 2 + (int) (Math.cos(angle) * radius * 107);
-                int py = y + (int) (Math.sin(angle) * radius * 33);
-                int size = 1 + (int) ((age / 190 + i) % 2);
-                g.fill(x, py, x + size, py + size, i % 3 == 0 ? TEXT : GOLD);
-            }
+        if (showMilestone) drawMilestone(g, font, label, milestone, time - milestoneAt);
+    }
+
+    static void drawMilestone(
+            GuiGraphicsExtractor g, Font font, String label, int milestone, long age) {
+        int w = g.guiWidth();
+        int y = g.guiHeight() / 2 - 20 + slide(age, 3300);
+        g.centeredText(font, "✦  " + label + "  ✦", w / 2, y - 14, TEXT);
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(w / 2f, y);
+        float factor = 1.8f + .18f * (float) Math.sin(Math.PI * Math.min(1, age / 340f));
+        pose.scale(factor, factor);
+        g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
+        pose.popMatrix();
+        for (int i = 0; i < 18; i++) {
+            double angle = i * Math.PI / 9;
+            double radius = .65 + Math.min(1, age / 600.0) * .35;
+            int x = w / 2 + (int) (Math.cos(angle) * radius * 107);
+            int py = y + (int) (Math.sin(angle) * radius * 33);
+            int size = 1 + (int) ((age / 190 + i) % 2);
+            g.fill(x, py, x + size, py + size, i % 3 == 0 ? TEXT : GOLD);
         }
     }
 

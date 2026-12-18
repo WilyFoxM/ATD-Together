@@ -43,6 +43,22 @@ Unlocks show the ability icon and name. Particle bursts are visible to nearby te
 
 Install the same build on the client and server. In a world, run `/atdhud demo` to preview a single achievement, a burst, an ability unlock, a milestone with a simultaneous unlock, and a stack of three notifications over 21 seconds. From second 14, a join, an unlock and an invitation arrive 800 ms apart. They share the upper-right stack with Minecraft toasts, newest first. The preview uses local example values and leaves real progress untouched. Use `/atdhud stop` to return immediately.
 
+### Trailer recording
+
+Run `/atdhud trailer` for a 60-second take. The camera stays under your control. Use F1 to hide the hand as well. Music is added during editing. The team and achievements are local examples. The menu is a visual preview and movement and clicks still control the game. Opening chat or a screen reveals the regular UI while the clock keeps running. Use `/atdhud stop` to end early.
+
+| Time (seconds) | Shot | Retake |
+| --- | --- | --- |
+| 0–9 | Opening flyover | |
+| 9–13.2 | Invitation | `/atdhud trailer invite` |
+| 16–21 | Team menu | `/atdhud trailer team` |
+| 24–30 | Shared progress | `/atdhud trailer progress` |
+| 32–38.6 | Three stacked notifications and boat unlock | `/atdhud trailer stack` |
+| 43–46.3 | 250-achievement milestone | `/atdhud trailer milestone` |
+| 46.3–60 | Closing flyover | |
+
+Each retake adds 2.5 seconds of clean footage before and after the scene.
+
 Move the panel with `/atdhud left` or `/atdhud right`, resize with `/atdhud scale 100` (70–150), or hide the persistent panel with `/atdhud toggle`. Preferences persist in `config/atd-together-hud.properties`. Invitations have accept and decline actions in chat.
 
 ## Multiplayer integration test

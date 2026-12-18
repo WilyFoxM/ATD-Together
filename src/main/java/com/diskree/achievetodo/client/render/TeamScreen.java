@@ -90,6 +90,27 @@ final class TeamScreen extends Screen {
         super(Component.translatable("key.achievetodo.team_menu"));
     }
 
+    // Detached view for filming. Never installed as the current screen or sent input.
+    private boolean filming;
+
+    static TeamScreen forTrailer(int width, int height) {
+        var screen = new TeamScreen();
+        screen.filming = true;
+        var player = screen.minecraft.player;
+        var members =
+                java.util.List.of(
+                        new Person(player.getUUID(), player.getScoreboardName(), true, true),
+                        new Person(new java.util.UUID(0, 2), "Ember", false, true),
+                        new Person(new java.util.UUID(0, 4), "Rowan", false, true));
+        screen.view =
+                new TeamView(
+                        0, true, "", "preview", "Foxes", members, "", "", "", java.util.List.of());
+        screen.width = width;
+        screen.height = height;
+        screen.init();
+        return screen;
+    }
+
     private boolean joined() {
         return view != null && !view.teamId().isEmpty();
     }
@@ -455,7 +476,8 @@ final class TeamScreen extends Screen {
                                 : "Соло";
                 g.text(font, online, 260 - font.width(online), 16, joined() ? GREEN : TEXT);
                 g.fill(148, 49, 149, 144, LINE);
-                progress(g);
+                if (filming) progress(g, 42, 44, 0f, AbilityType.GET_INTO_BOAT);
+                else progress(g, progressCount(), threshold(), fraction(), nextAbility());
                 if (joined()) {
                     g.text(font, "Участники", 160, 49, GOLD);
                     int row = 0;
@@ -580,19 +602,19 @@ final class TeamScreen extends Screen {
                 g, info == null ? DefaultPlayerSkin.get(p.id()) : info.getSkin(), left, top, 16);
     }
 
-    private void progress(GuiGraphicsExtractor g) {
+    private void progress(
+            GuiGraphicsExtractor g, int score, int next, float progress, AbilityType target) {
         g.text(font, joined() ? "Общий прогресс" : "Мой прогресс", 13, 49, GOLD);
         g.item(star, 13, 65);
-        g.text(font, progressCount() < 0 ? "…" : "Достижения · " + progressCount(), 34, 69, TEXT);
+        g.text(font, score < 0 ? "…" : "Достижения · " + score, 34, 69, TEXT);
         g.fill(13, 87, 136, 93, 0xff594b40);
-        int right = 13 + Math.round(123 * fraction());
+        int right = 13 + Math.round(123 * progress);
         g.fill(13, 87, right, 93, GOLD);
         g.fill(13, 87, right, 88, 0xffffd991);
         g.text(font, "Следующая цель", 13, 105, MUTED);
         g.fill(13, 118, 136, 145, INSET);
-        var target = nextAbility();
         if (target == null) {
-            g.text(font, progressCount() < 0 ? "Загрузка…" : "Все цели пройдены", 18, 127, TEXT);
+            g.text(font, score < 0 ? "Загрузка…" : "Все цели пройдены", 18, 127, TEXT);
         } else {
             if (iconFor != target) {
                 iconFor = target;
@@ -601,12 +623,7 @@ final class TeamScreen extends Screen {
             }
             g.item(goalIcon, 18, 123);
             g.text(font, fit(font, target.getTitle().getString(), 94), 40, 122, TEXT);
-            g.text(
-                    font,
-                    "Ещё " + (threshold() - progressCount()) + " до " + threshold(),
-                    40,
-                    133,
-                    GOLD);
+            g.text(font, "Ещё " + (next - score) + " до " + next, 40, 133, GOLD);
         }
     }
 }
