@@ -38,7 +38,7 @@ Use **Minecraft Java 26.3**, **Java 25**, **Fabric Loader 0.20.1**, and **Fabric
 3. Before creating the world, add `achievetodo-configName=normal` to `server.properties`.
 4. Start the server, join the world, and press **K**.
 
-Building from source? Follow the [JAR build instructions](docs/development.md#build).
+**Building from source** · With JDK 25, run `./gradlew runDatagen` followed by `./gradlew build` from the repository root. On Windows, use `gradlew.bat`. The JAR is written to `build/libs/`.
 
 ## Commands and HUD
 

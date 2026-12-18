@@ -1,8 +1,0 @@
-{
-    "schemaVersion": 1,
-    "id": "atd_probe",
-    "version": "1.0.0",
-    "environment": "server",
-    "entrypoints": { "server": ["probe.AbilityProbe"] },
-    "depends": { "achievetodo": "*" }
-}
