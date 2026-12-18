@@ -19,7 +19,23 @@ def report(root):
     profile = (root / 'profile.txt').read_text().strip()
     log = (root / 'logs/latest.log').read_text(encoding='utf-8', errors='replace')
     phases = {'idle', 'connected', 'cows', 'awards', 'flush'}
-    if set(stats) != phases or log.count('Team Foxes completed blazeandcave:probe/step') != 40:
+    if profile.startswith('ai-'):
+        phases = {f'cows_{n}_{i}' for n in (100, 300, 500) for i in range(2)}
+        pursuit = json.loads((root / 'pursuit.json').read_text())
+        if set(stats) != phases or any(v['players'] != 5 for v in stats.values()):
+            raise ValueError(f'Incomplete AI benchmark in {root}')
+        print(profile, 'pursuit near/far', pursuit['-32'], pursuit['28'])
+        delayed = root / 'delayed.json'
+        if delayed.exists():
+            reached = json.loads(delayed.read_text())
+            print(profile, 'delayed pursuit near/far', reached['-38'], reached['22'])
+        for n in (100, 300, 500):
+            windows = [stats[f'cows_{n}_{i}'] for i in range(2)]
+            print(profile, n, 'mean', sum(w['mean'] for w in windows)/2,
+                  'worst window p95', max(w['p95'] for w in windows),
+                  'max', max(w['max'] for w in windows),
+                  'ticks > 50ms', sum(w['over50'] for w in windows))
+    elif set(stats) != phases or log.count('Team Foxes completed blazeandcave:probe/step') != 40:
         raise ValueError(f'Incomplete benchmark in {root}')
     jfr = str(Path(os.environ['JAVA_HOME']) / 'bin' / 'jfr') if 'JAVA_HOME' in os.environ else 'jfr'
     data = subprocess.check_output([jfr, 'print', '--events', 'jdk.ExecutionSample',

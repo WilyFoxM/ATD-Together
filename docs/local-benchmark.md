@@ -6,13 +6,15 @@
 | --- | --- |
 | [Lithium 0.26.6](https://modrinth.com/mod/lithium/version/W9og9eYF) | Запущен в профиле core |
 | [FerriteCore 9.0.0](https://modrinth.com/mod/ferrite-core/version/d5ddUdiB) | Запущен в профиле core |
-| [ServerCore 1.5.21](https://modrinth.com/mod/servercore/version/YNdFPSov) | Проверен манифест. До включения проверить спавн, фермы и ИИ |
+| [ServerCore 1.5.21](https://modrinth.com/mod/servercore/version/YNdFPSov) | [Проверен отдельно с настройками по умолчанию и ограничением активности](ai-benchmark.md) |
 | [Krypton 0.3.2](https://modrinth.com/mod/krypton/version/UugdIYJw) | Проверен манифест. Нужен замер сети со сжатием |
 | [Chunky 1.5.116](https://modrinth.com/mod/chunky/version/4TTPJJVn) | Проверен манифест. Кандидат для подготовки мира |
 | [spark 1.10.199](https://modrinth.com/mod/spark/version/9no1HuPN) | Проверен манифест. Для этих замеров использовали локальную запись JFR |
 | [C2ME alpha 0.126](https://modrinth.com/mod/c2me-fabric/version/uJXIGMNg) | Проверен манифест. Экспериментальную версию стоит оценивать на отдельной копии мира |
 
 Версии и контрольные суммы записаны в [манифесте стенда](../tests/mods-26.3.json). Совместную работу всех семи модов не проверяли.
+
+Продолжение испытаний — [сравнение ИИ](ai-benchmark.md) и [черновик серверной сборки](event-server.md).
 
 ## Методика
 

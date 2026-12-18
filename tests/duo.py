@@ -1,6 +1,6 @@
 """Run from the repo root after building. Pass a prepared Fabric 26.3 server directory.
 Add --menu to exercise menu packets, or omit it to use chat commands.
-Use --bench base or --bench core separately for local server profiling.
+Use --bench base or --bench core for local profiling. AI profiles are described in the README.
 Only launcher, dependencies, EULA, Fabric API and BACAP are copied into a fresh loopback world.
 """
 import socket, struct, uuid, threading, subprocess, time, shutil, json, os, sys, queue, tempfile
@@ -276,7 +276,7 @@ try:
     start()
     if bench:
         from benchmark import measure
-        measure(root, Bot, cmd, wait, save)
+        measure(root, Bot, cmd, wait, save, '--behavior-only' in sys.argv[2:])
         sys.exit(0)
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')

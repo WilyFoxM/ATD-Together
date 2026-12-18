@@ -100,6 +100,19 @@ The JVM uses a 4 GiB maximum heap and reports five processors to Java. This does
 
 Run `python -B tests/bench_report.py build/duo-... build/duo-...` with the printed paths after shutdown. It reads `results.json` and the local Flight Recorder profile `bench.jfr`. Server thread stack counts are approximate samples from inside each phase. Sparse samples cannot quantify mod overhead. Repeat in reverse order before interpreting small differences. This test does not measure chunk exploration, Internet traffic or 50 simultaneous players.
 
+### Mob AI comparison
+
+[Event server shortlist](docs/event-server.md) and [AI results](docs/ai-benchmark.md). Run each profile on its own, in sequence, with the same test server directory and JDK as above.
+
+```sh
+python -B tests/duo.py server --bench ai-control
+python -B tests/duo.py server --bench ai-servercore
+python -B tests/duo.py server --bench ai-lazy
+python -B tests/duo.py server --bench ai-range
+```
+
+Append `--behavior-only` to an AI command to run only the delayed pursuit, with results in `delayed.json`. All four include Lithium and FerriteCore. ServerCore uses defaults in `ai-servercore`. The `ai-range` profile also enables its activation range. Only `ai-lazy` loads LazyAI. The test verifies the mob count before and after each pair of 200-tick samples at 100, 300 and 500 cows. Ten zombies then pursue stationary villagers in separate lanes. The last phase records how many zombies reached the end of each group of five lanes. A runner reaching the last four blocks does not establish that it attacked. A second set of lanes opens after a 12-second delay to avoid new-entity grace periods. Inspect `delayed.json`, `pursuit.json`, `results.json` and `bench.jfr` using the paths printed by the harness and the same reporting command as above.
+
 ## Upstream README
 
 # AchieveToDo
