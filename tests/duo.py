@@ -1,5 +1,6 @@
 """Run from the repo root after building. Pass a prepared Fabric 26.3 server directory.
 Add --menu to exercise menu packets, or omit it to use chat commands.
+Use --bench base or --bench core separately for local server profiling.
 Only launcher, dependencies, EULA, Fabric API and BACAP are copied into a fresh loopback world.
 """
 import socket, struct, uuid, threading, subprocess, time, shutil, json, os, sys, queue, tempfile
@@ -20,10 +21,11 @@ for f in ['fabric-server-launch.jar', 'eula.txt', 'libraries', 'versions', '.fab
 for p in [*Path('build/libs').glob('*.jar'), *src.glob('mods/fabric-api*.jar')]:
     shutil.copy(p, root / 'mods')
 # Build with gradlew build abilityProbeJar and pass --probe after the server directory.
+bench = '--bench' in sys.argv[2:]
 menu = '--menu' in sys.argv[2:]
 route = '--route' in sys.argv[2:]
 progression = '--progression' in sys.argv[2:] or route
-probe = (progression and not route) or '--probe' in sys.argv[2:]
+probe = bench or (progression and not route) or '--probe' in sys.argv[2:]
 if probe:
     shutil.copy('build/probe/ability-probe.jar', root / 'mods')
 from datetime import datetime, timedelta, timezone
@@ -61,6 +63,9 @@ with socket.socket() as sock:
     port = sock.getsockname()[1]
 (root / 'server.properties').write_text(f'server-ip=127.0.0.1\nserver-port={port}\nwhite-list=false\nonline-mode=false\nenforce-secure-profile=false\nnetwork-compression-threshold=-1\nview-distance=2\nsimulation-distance=2\nachievetodo-configName=normal\nspawn-protection=0\npause-when-empty-seconds=-1\n')
 
+if bench:
+    from benchmark import prepare
+    prepare(root, sys.argv[sys.argv.index('--bench') + 1])
 if route:
     with (root / 'server.properties').open('a') as props:
         settings = dict(layers=[dict(block='minecraft:stone', height=128)],
@@ -216,7 +221,10 @@ def wait(token, timeout=22):
 def start():
     global p, q
     q = queue.Queue()
-    p = subprocess.Popen([str(Path(os.environ['JAVA_HOME']) / 'bin' / 'java') if 'JAVA_HOME' in os.environ else 'java', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    java = str(Path(os.environ['JAVA_HOME']) / 'bin' / 'java') if 'JAVA_HOME' in os.environ else 'java'
+    flags = ['-Xmx4G', '-XX:ActiveProcessorCount=5',
+             '-XX:StartFlightRecording=filename=bench.jfr,settings=profile,dumponexit=true'] if bench else ['-Xmx2G']
+    p = subprocess.Popen([java, *flags, '-jar', 'fabric-server-launch.jar', 'nogui'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def log():
         for line in p.stdout:
@@ -225,13 +233,16 @@ def start():
             if any((x in line for x in ('ERROR', 'Exception', 'joined', 'lost connection', 'System chat', 'Done (', 'Loaded ', 'completed probe', 'FRAME ', 'WARN] [Fabric'))):
                 print(line, flush=True)
     threading.Thread(target=log, daemon=True).start()
-    wait('Done (', 55)
+    wait('Done (', 120 if bench else 55)
     time.sleep(2)
 
 def cmd(s):
     p.stdin.write((s + '\n').encode())
     p.stdin.flush()
-    time.sleep(0.06 if route else 0.18)
+    delay = 0.06 if route else 0.18
+    if bench and 'summon cow' in s:
+        delay = 0.02
+    time.sleep(delay)
 
 def stop():
     if p.poll() is None:
@@ -263,6 +274,10 @@ def check(where, adv, criteria):
 try:
     import re
     start()
+    if bench:
+        from benchmark import measure
+        measure(root, Bot, cmd, wait, save)
+        sys.exit(0)
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
     if progression:

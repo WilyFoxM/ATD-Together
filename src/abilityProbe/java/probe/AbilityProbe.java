@@ -21,6 +21,7 @@ public final class AbilityProbe implements DedicatedServerModInitializer {
     @Override
     public void onInitializeServer() {
         ProgressionProbe.register();
+        TickProbe.register();
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registry, environment) ->
                         dispatcher.register(

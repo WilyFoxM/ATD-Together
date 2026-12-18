@@ -83,6 +83,23 @@ The December 18 run used 1,256 synced BACAP and vanilla entries. A fresh player 
 
 Entering an active End portal unlocks at 471. Inserting an eye into a frame inside a stronghold failed at 471 and 505 and succeeded at 506 on all three clients. Plan for 506 on a fresh world. The gate scan found no shortage of candidates even with the End chapter excluded until 660. This leaves an open survival test for resource access and progression through 224 (Nether), 506 (stronghold) and 730 (enchanting table) without staged items or mobs.
 
+## Local performance comparison
+
+See the [local test report](docs/local-benchmark.md) for measurements and limitations.
+
+Build the probe and production jars as for the progression checks above. Use JDK 25, a local prepared server and the same machine for every run. Run the following separately, with no other workload changes.
+
+```sh
+python -B tests/duo.py server --bench base
+python -B tests/duo.py server --bench core
+```
+
+The core profile downloads Lithium and FerriteCore from Modrinth, checking SHA-512 against `tests/mods-26.3.json`. Other entries in the manifest are candidates only. Each run creates a fresh loopback-only server in the printed build folder. No existing server world or mods are changed. Keep these offline-mode test files local.
+
+The JVM uses a 4 GiB maximum heap and reports five processors to Java. This does not enforce a hosting CPU quota. View and simulation distances are 8 and 5, seed 42. The protocol clients use uncompressed local connections. Each phase measures 200 ticks using the server tick-time buffer and elapsed time. The phases are empty server, five stationary players (a team of four and one solo), the same players with 80 cows, then 40 team advancements and a separate forced save phase with the cows still present. Natural spawning is disabled. The server tick timer excludes some work between ticks. Heap is the highest sampled used Java heap within a phase, not total process memory.
+
+Run `python -B tests/bench_report.py build/duo-... build/duo-...` with the printed paths after shutdown. It reads `results.json` and the local Flight Recorder profile `bench.jfr`. Server thread stack counts are approximate samples from inside each phase. Sparse samples cannot quantify mod overhead. Repeat in reverse order before interpreting small differences. This test does not measure chunk exploration, Internet traffic or 50 simultaneous players.
+
 ## Upstream README
 
 # AchieveToDo
