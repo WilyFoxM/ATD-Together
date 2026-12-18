@@ -2,7 +2,7 @@
 
 ## Build
 
-Use JDK 25. From the repository root, run `./gradlew runDatagen` and then `./gradlew build`. On Windows use `gradlew.bat`. The mod JAR is written to `build/libs/`. See the [installation guide](../README.md#установка) for runtime dependencies.
+Use JDK 25. From the repository root, run `./gradlew runDatagen` and then `./gradlew build`. On Windows use `gradlew.bat`. The mod JAR is written to `build/libs/`. See the [installation guide](../README.md#installation) for runtime dependencies.
 
 ## Java formatting
 

@@ -5,90 +5,90 @@
 <h1 align="center">ATD: Together</h1>
 
 <p align="center">
-  Открывайте способности за достижения — в одиночку или в команде до четырёх игроков.
+  Unlock abilities by earning advancements, solo or in a team of up to four.
 </p>
 
 <p align="center">
   <strong>Minecraft Java 26.3</strong> · Fabric · Java 25 · <a href="LICENSE">MIT</a>
 </p>
 
-**ATD: Together** превращает обычное выживание в гонку за достижениями. В режиме `normal` первые 4 достижения открывают прыжок. Наберите 32, чтобы ломать блоки, и 44, чтобы плавать на лодке.
+**ATD: Together** turns survival into a race to unlock everyday abilities. On `normal` difficulty, your first 4 advancements unlock jumping. Reach 32 to break blocks and 44 to ride a boat.
 
-В команде можно разделить задачи. Если для достижения нужно выполнить несколько условий, каждый участник может выполнить свою часть. Как только команда достигает нужного порога, способность открывается у всех. Игроки, которые были вне игры, получают обновлённый прогресс при входе.
+Teammates can split the work on a single advancement. If you need to visit several biomes, for example, each player can explore a different part of the world. Once your team reaches an unlock threshold, everyone gains the ability. Offline teammates catch up when they rejoin.
 
-## Как начать
+## Getting started
 
-Откройте меню клавишей **K**. Меню показывает ваш счёт, следующую способность и число достижений до её открытия. Клавишу можно изменить в настройках управления.
+Press **K** to open the team menu. It shows your score, your next ability, and how many more advancements you need to unlock it. You can rebind the key in Controls.
 
-- **Играйте в одиночку** или создайте команду. Для названия подойдут от 1 до 5 латинских букв, например `Foxes`.
-- **Пригласите друзей** через меню. На ответ есть 5 минут. Новое приглашение заменяет предыдущее.
-- **Следите за прогрессом** на панели в углу экрана. Открытие способности сопровождается уведомлением. Командные вехи видит весь сервер, личные — только сам игрок.
+- **Play solo or create a team.** Choose a name with 1–5 letters from A to Z, such as `Foxes`.
+- **Invite friends** from the team menu. Invitations expire after five minutes. A new invitation replaces the previous one.
+- **Track your progress** on the HUD. Notifications announce new abilities as you unlock them. Team milestones appear in server chat, while solo milestones stay private.
 
 > [!IMPORTANT]
-> Созданная команда наследует прогресс основателя. **При вступлении в чужую команду ваш личный прогресс заменяется командным.** При выходе или исключении прогресс по общим достижениям сбрасывается. В течение часа нельзя создать команду или вступить в другую.
+> A new team starts with its founder’s progress. **Joining an existing team replaces your personal advancement progress with the team’s.** If you leave or get kicked, your progress on shared advancements resets and you must wait one hour before creating or joining a team.
 
-За выполненное достижение команда получает одно очко. Награду получает игрок, который выполнил последнее условие. Если он уже получал эту награду, смена команды не позволит получить её повторно.
+Each completed advancement adds one point to the team score. Only the player who completes the final criterion receives the reward. Switching teams does not let a player claim the same reward twice.
 
-## Установка
+## Installation
 
-На клиенте и сервере нужны **Java 25**, **Minecraft 26.3**, **Fabric Loader 0.20.1** и **Fabric API 0.166.2 для 26.3**.
+Use **Minecraft Java 26.3**, **Java 25**, **Fabric Loader 0.20.1**, and **Fabric API 0.166.2 for 26.3** on both the client and the server.
 
-1. Поместите Fabric API и одну и ту же сборку ATD: Together в папку `mods` на клиенте и сервере. Если установлен оригинальный AchieveToDo, замените его. Оба мода используют идентификатор `achievetodo`.
-2. На сервере положите архив [BlazeandCave’s Advancements Pack 1.21.1](https://modrinth.com/datapack/blazeandcaves-advancements-pack/version/YPEkY5bZ) в папку `datapacks` вашего мира, по умолчанию `world/datapacks/`. Оставьте кооперативный режим BACAP выключенным. Синхронизацией занимается Together.
-3. До первого запуска нового мира добавьте в `server.properties` строку `achievetodo-configName=normal`.
-4. Запустите сервер, подключитесь и нажмите **K**.
+1. Place Fabric API and the same ATD: Together JAR in the `mods` folder on both sides. Remove the original AchieveToDo if installed. Both mods use the ID `achievetodo`.
+2. On the server, place the [BlazeandCave’s Advancements Pack 1.21.1](https://modrinth.com/datapack/blazeandcaves-advancements-pack/version/YPEkY5bZ) ZIP in your world’s `datapacks` folder, usually `world/datapacks/`. Leave BACAP cooperative mode disabled. Together handles team synchronization.
+3. Before creating the world, add `achievetodo-configName=normal` to `server.properties`.
+4. Start the server, join the world, and press **K**.
 
-Если у вас исходный код, воспользуйтесь [инструкцией по сборке JAR](docs/development.md#build).
+Building from source? Follow the [JAR build instructions](docs/development.md#build).
 
-## Команды и интерфейс
+## Commands and HUD
 
-Основные действия доступны через **K**. Для управления через чат используйте команды ниже.
+Most team actions are available from the **K** menu. You can also use chat commands.
 
-| Действие | Команда |
+| Action | Command |
 | --- | --- |
-| Создать команду | `/together create Foxes` |
-| Пригласить игрока | `/together invite <ник>` |
-| Принять или отклонить приглашение | `/together accept` · `/together decline` |
-| Посмотреть список команд или состав одной из них | `/together list` · `/together info [команда]` |
-| Покинуть команду | `/together leave` |
-| Показать или скрыть панель прогресса | `/atdhud toggle` |
-| Перенести панель влево или вправо | `/atdhud left` · `/atdhud right` |
-| Изменить масштаб панели от 70 до 150% | `/atdhud scale 100` |
+| Create a team | `/together create Foxes` |
+| Invite a player | `/together invite <player>` |
+| Accept or decline an invitation | `/together accept` · `/together decline` |
+| List teams or view a roster | `/together list` · `/together info [team]` |
+| Leave your team | `/together leave` |
+| Show or hide the progress panel | `/atdhud toggle` |
+| Move the panel to either side | `/atdhud left` · `/atdhud right` |
+| Set the panel scale from 70% to 150% | `/atdhud scale 100` |
 
-Лидер может переименовать команду через `/together rename <название>`, передать лидерство через `/together transfer <ник>` или исключить участника через `/together kick <ник>`. Если лидер выходит, его место занимает тот, кто дольше всех состоит в команде.
+Team leaders can rename the team with `/together rename <name>`, transfer leadership with `/together transfer <member>`, or remove a member with `/together kick <member>`. If the leader leaves, the longest-serving remaining member takes over.
 
-## Ивент и лидер сервера
+## Event timer and standings
 
-До начала ивента верхняя полоса показывает обратный отсчёт. После старта на ней видны оставшееся время и лидер среди команд и одиночных игроков. При равном счёте впереди тот, кто первым набрал столько очков.
+Before the event, the boss bar counts down to the start. During the event, it shows the time remaining and the leading team or solo player. Ties go to whoever reached the score first.
 
-Скрыть полосу можно через **K → Таймер** или `/together timer`. Сервер запоминает выбор каждого игрока. Объявления в чате остаются видны.
+Use the timer button in the **K** menu or run `/together timer` to toggle the bar. The server remembers your preference. Chat announcements stay visible even when the bar is hidden.
 
-### Настройка сервера
+### Server configuration
 
-Сервер создаёт файл `<папка мира>/atd-together/event.properties`. Заполните поля `start` и `end` по московскому времени в формате `ГГГГ-ММ-ДД ЧЧ:ММ` и выполните `/together admin reloadtimer`. Чтобы отключить таймер, очистите оба значения и повторите команду.
+The server creates `<world>/atd-together/event.properties`. Set `start` and `end` in Moscow time (`yyyy-MM-dd HH:mm`, 24-hour clock), then run `/together admin reloadtimer`. To disable the timer, clear both values and run the command again.
 
-Время идёт и при выключенном сервере. По окончании ивента полоса исчезает. До старта и после окончания ивента игроки по-прежнему могут получать достижения. Таймер не сбрасывает прогресс.
+The clock keeps running while the server is offline. The bar disappears when the event ends. Players can earn advancements before and after the event, and the timer never resets progress.
 
 <details>
-<summary>Управление командами для администраторов</summary>
+<summary>Team management commands for server admins</summary>
 
-| Команда | Действие |
+| Command | Action |
 | --- | --- |
-| `/together admin add <команда> <ник>` | Добавить игрока онлайн и заменить его прогресс командным |
-| `/together admin rename <команда> <название>` | Переименовать команду |
-| `/together admin transfer <команда> <ник>` | Назначить нового лидера |
-| `/together admin kick <команда> <ник>` | Исключить участника |
-| `/together admin disband <команда>` | Распустить команду и сбросить общий прогресс всех участников |
+| `/together admin add <team> <player>` | Add an online player and replace their progress with the team’s |
+| `/together admin rename <team> <name>` | Rename a team |
+| `/together admin transfer <team> <member>` | Assign a new leader |
+| `/together admin kick <team> <member>` | Remove a member |
+| `/together admin disband <team>` | Disband a team and reset shared advancement progress for all members |
 
-Для игроков вне сети сброс применяется при следующем входе.
+Resets for offline members take effect the next time they join.
 
 </details>
 
 > [!TIP]
-> Перед обновлением сделайте резервную копию всего мира. Восстанавливайте данные игроков вместе с папкой `atd-together`, чтобы состав команд, достижения и история наград оставались согласованными.
+> Back up the entire world before updating. Restore player data and the `atd-together` folder together to keep team membership, advancements, and reward history in sync.
 
-## Авторы и лицензия
+## Credits and license
 
-ATD: Together — командный форк [AchieveToDo](https://github.com/diskria-minecraft/achievetodo) от diskree на основе [порта для 26.3](https://github.com/Averroesmc/achievetodo/tree/port-26.3) от Averroesmc. Командную версию развивает [WilyFoxM](https://github.com/WilyFoxM/ATD-Together). Автор набора достижений BACAP — [Cavinator1](https://modrinth.com/user/Cavinator1).
+[WilyFoxM](https://github.com/WilyFoxM/ATD-Together) maintains ATD: Together, a team-focused fork of [AchieveToDo](https://github.com/diskria-minecraft/achievetodo) by diskree, based on [Averroesmc’s port to 26.3](https://github.com/Averroesmc/achievetodo/tree/port-26.3). [Cavinator1](https://modrinth.com/user/Cavinator1) created BlazeandCave’s Advancements Pack.
 
-Код мода распространяется по [лицензии MIT](LICENSE).
+The mod is available under the [MIT License](LICENSE).
