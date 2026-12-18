@@ -21,7 +21,9 @@ for p in [*Path('build/libs').glob('*.jar'), *src.glob('mods/fabric-api*.jar')]:
     shutil.copy(p, root / 'mods')
 # Build with gradlew build abilityProbeJar and pass --probe after the server directory.
 menu = '--menu' in sys.argv[2:]
-probe = '--probe' in sys.argv[2:]
+route = '--route' in sys.argv[2:]
+progression = '--progression' in sys.argv[2:] or route
+probe = (progression and not route) or '--probe' in sys.argv[2:]
 if probe:
     shutil.copy('build/probe/ability-probe.jar', root / 'mods')
 from datetime import datetime, timedelta, timezone
@@ -40,23 +42,30 @@ def put(path, obj):
     f = pack / path
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(obj) if not isinstance(obj, str) else obj)
-put('pack.mcmeta', dict(pack=dict(min_format=[121, 0], max_format=[121, 0], description='probe')))
-# A reward-free tree lets one server command cross a milestone in a single tick.
-for i in range(100):
-    node = dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'),
-                title='step', description='step', announce_to_chat=False),
-                criteria=dict(done=dict(trigger='minecraft:impossible')))
-    if i:
-        del node['display']['background']
-        node['parent'] = 'blazeandcave:probe/step0'
-    put(f'data/blazeandcave/advancement/probe/step{i}.json', node)
-for adv in ['duo', 'later', 'solo']:
-    put('data/blazeandcave/advancement/probe/' + adv + '.json', dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'), title=adv, description=adv, announce_to_chat=False), criteria={k: dict(trigger='minecraft:impossible') for k in ['a', 'b']}, rewards=dict(experience=7, function='probe:paid')))
-put('data/probe/function/paid.mcfunction', 'scoreboard players add @s probe 1\ngive @s minecraft:emerald 1\n')
+if not route:
+    put('pack.mcmeta', dict(pack=dict(min_format=[121, 0], max_format=[121, 0], description='probe')))
+    # A reward-free tree lets one server command cross a milestone in a single tick.
+    for i in range(730 if progression else 100):
+        node = dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'),
+                    title='step', description='step', announce_to_chat=False),
+                    criteria=dict(done=dict(trigger='minecraft:impossible')))
+        if i:
+            del node['display']['background']
+            node['parent'] = 'blazeandcave:probe/step0'
+        put(f'data/blazeandcave/advancement/probe/step{i}.json', node)
+    for adv in ['duo', 'later', 'solo']:
+        put('data/blazeandcave/advancement/probe/' + adv + '.json', dict(display=dict(background='minecraft:block/stone', icon=dict(id='minecraft:stone'), title=adv, description=adv, announce_to_chat=False), criteria={k: dict(trigger='minecraft:impossible') for k in ['a', 'b']}, rewards=dict(experience=7, function='probe:paid')))
+    put('data/probe/function/paid.mcfunction', 'scoreboard players add @s probe 1\ngive @s minecraft:emerald 1\n')
 with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
 (root / 'server.properties').write_text(f'server-ip=127.0.0.1\nserver-port={port}\nwhite-list=false\nonline-mode=false\nenforce-secure-profile=false\nnetwork-compression-threshold=-1\nview-distance=2\nsimulation-distance=2\nachievetodo-configName=normal\nspawn-protection=0\npause-when-empty-seconds=-1\n')
+
+if route:
+    with (root / 'server.properties').open('a') as props:
+        settings = dict(layers=[dict(block='minecraft:stone', height=128)],
+                        biome='minecraft:plains', structure_overrides=[])
+        props.write('level-type=minecraft:flat\nlevel-seed=42\ngenerator-settings=' + json.dumps(settings) + '\n')
 
 def vi(x):
     return bytes([x]) if x < 128 else bytes([128 | x & 127]) + vi(x >> 7)
@@ -213,7 +222,7 @@ def start():
         for line in p.stdout:
             line = line.decode('utf8', 'replace').strip()
             q.put(line)
-            if any((x in line for x in ('ERROR', 'Exception', 'joined', 'lost connection', 'System chat', 'Done (', 'Loaded ', 'completed probe', 'WARN] [Fabric'))):
+            if any((x in line for x in ('ERROR', 'Exception', 'joined', 'lost connection', 'System chat', 'Done (', 'Loaded ', 'completed probe', 'FRAME ', 'WARN] [Fabric'))):
                 print(line, flush=True)
     threading.Thread(target=log, daemon=True).start()
     wait('Done (', 55)
@@ -222,7 +231,7 @@ def start():
 def cmd(s):
     p.stdin.write((s + '\n').encode())
     p.stdin.flush()
-    time.sleep(0.18)
+    time.sleep(0.06 if route else 0.18)
 
 def stop():
     if p.poll() is None:
@@ -256,6 +265,24 @@ try:
     start()
     a = Bot('FoxAlpha')
     b = Bot('FoxBeta')
+    if progression:
+        solo = Bot('FoxSolo')
+        a.cmd('create Foxes')
+        a.cmd('invite FoxBeta')
+        token = re.findall(b'/together accept ([0-9a-f-]{36})', b''.join(b.msg))[-1].decode()
+        b.cmd('accept ' + token)
+        assert len(save()['teams'][0]['members']) == 2
+        if route:
+            from route import check_route
+            check_route(root, cmd, save, progress)
+            sys.exit(0)
+        cmd('atdsteps')
+        result = wait('PROGRESSION:', 95)
+        print(result)
+        assert 'PASS' in result, result
+        from gates import audit
+        audit(root)
+        sys.exit(0)
     def contains_bar(bot, text):
         return any(text.encode() in msg for msg in bot.bars)
     for bot in (a, b):

@@ -69,6 +69,20 @@ With JDK 25 on PATH or in JAVA_HOME and Python 3.10+, run `python tests/duo.py <
 
 The test creates a fresh loopback-only server under `build/duo-*`. Two protocol clients exercise invitations, permissions, shared criteria, rewards, offline changes and restarts. The last phase simulates cooldown expiry in the stopped test world. The test checks team packets, not graphical rendering.
 
+### Normal progression checks
+
+Build with JDK 25 and `./gradlew build abilityProbeJar`. Run each mode separately from the repository root against the prepared server directory above. Both use a temporary world and three survival clients (one solo and two teammates).
+
+- `python tests/duo.py server --route` uses only BACAP and the normal mod. It exercises kill and inventory triggers through the iron-tool checkpoint. Commands stage mobs, damage, loot and crafted outputs. The test compares saved completions, without granting advancements. It does not simulate travel, crafting or resource availability.
+- `python tests/duo.py server --progression` awards synthetic criteria on consecutive ticks, alternating teammates. It checks server locks against the normal progression and tests using an eye on a portal frame inside a simulated stronghold. Only the disposable test server loads the probe jar.
+- The second run also writes `synced.txt`, `thresholds.txt` and `gates.csv` in the printed test directory. Re-run the analysis with `python tests/gates.py build/duo-...`. Each row counts candidate advancements before a threshold. The filtered column also postpones entire chapters and removes large challenges. Unknown conditions can still count as candidates, while function-only grants are excluded. These counts cannot establish a full survival route.
+
+#### Normal baseline, 26.3
+
+The December 18 run used 1,256 synced BACAP and vanilla entries. A fresh player got `blazeandcave:bacap/root`. A pig kill added `minecraft:adventure/root`, `blazeandcave:biomes/root` and `blazeandcave:animal/bacon`, enough for jump. The staged route passed 4, 10, 32, 50, 71, 104, 116 and 140 points. The separate score sweep checked all 151 abilities through 730 points.
+
+Entering an active End portal unlocks at 471. Inserting an eye into a frame inside a stronghold failed at 471 and 505 and succeeded at 506 on all three clients. Plan for 506 on a fresh world. The gate scan found no shortage of candidates even with the End chapter excluded until 660. This leaves an open survival test for resource access and progression through 224 (Nether), 506 (stronghold) and 730 (enchanting table) without staged items or mobs.
+
 ## Upstream README
 
 # AchieveToDo
