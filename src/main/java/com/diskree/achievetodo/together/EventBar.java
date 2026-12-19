@@ -27,8 +27,15 @@ final class EventBar {
                     BossBarColor.GREEN,
                     BossBarOverlay.PROGRESS);
     private EventSchedule schedule;
+    final Ranking ranking = new Ranking();
+
+    EventSchedule schedule() {
+        return schedule;
+    }
+
     private EventStandings.Entry leader;
     private long previous;
+    private final LeaderAnnouncements changes = new LeaderAnnouncements();
 
     EventBar(MinecraftServer server, TeamStore store, Path file) {
         this.server = server;
@@ -86,7 +93,7 @@ final class EventBar {
                                 ? "Таймер скрыт."
                                 : bar.isVisible()
                                         ? "Таймер включён."
-                                        : "Таймер включён. Сейчас нет активного ивента."));
+                                        : "Таймер включён. Ивент не запущен."));
     }
 
     void tick() {
@@ -94,13 +101,10 @@ final class EventBar {
         if (schedule == null || now >= schedule.end()) {
             if (schedule != null && previous != 0 && previous < schedule.end()) {
                 announce(
-                        "Ивент завершён!"
-                                + (leader == null
-                                        ? ""
-                                        : " Лидер на финише — "
-                                                + leader.label()
-                                                + " · "
-                                                + leader.count()));
+                        "Ивент завершён",
+                        leader == null
+                                ? "Финиш!"
+                                : "Победитель · " + leader.label() + " · " + leader.count() + " ◆");
             }
             if (bar.isVisible()) bar.setVisible(false);
             previous = now;
@@ -108,17 +112,23 @@ final class EventBar {
         }
         var first = store.standings.first();
         if (previous == now && first == leader) return;
-        if (previous != 0 && now >= schedule.start()) {
-            if (previous < schedule.start()) announce("Ивент начался!");
-            else if (first != null && (leader == null || !first.id().equals(leader.id()))) {
-                announce("Впереди " + first.label() + " · " + first.count() + " ◆");
-            }
+        UUID id = first == null ? null : first.id();
+        if (previous == 0 || now < schedule.start()) {
+            changes.reset(id, now);
+        } else if (previous < schedule.start()) {
+            changes.reset(id, now);
+            announce("Ивент начался", "До финиша " + schedule.clock(now));
+        } else {
+            boolean reminder = false;
             for (int threshold : REMINDERS) {
                 if (previous < schedule.end() - threshold && now >= schedule.end() - threshold) {
-                    announce("До финиша " + schedule.clock(now));
+                    announce("До финиша", schedule.clock(now));
+                    reminder = true;
                     break;
                 }
             }
+            if (changes.update(id, now, reminder) && first != null)
+                announce("Смена лидера", first.label() + " · " + first.count() + " ◆");
         }
         previous = now;
         leader = first;
@@ -141,8 +151,10 @@ final class EventBar {
         bar.setVisible(true);
     }
 
-    private void announce(String text) {
-        server.getPlayerList().broadcastSystemMessage(Palette.info(Palette.accent(text)), false);
+    private void announce(String heading, String detail) {
+        var announcement =
+                Palette.accent("━━ ◆ " + heading + " ◆ ━━").append(Palette.text("\n" + detail));
+        server.getPlayerList().broadcastSystemMessage(announcement, false);
         for (var p : server.getPlayerList().getPlayers()) {
             p.connection.send(
                     new ClientboundSoundPacket(

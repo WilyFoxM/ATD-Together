@@ -21,8 +21,8 @@ Teammates can split the work on a single advancement. If you need to visit sever
 Press **K** to open the team menu. It shows your score, your next ability, and how many more advancements you need to unlock it. You can rebind the key in Controls.
 
 - **Play solo or create a team.** Choose a name with 1–5 letters from A to Z, such as `Foxes`.
-- **Invite friends** from the team menu. Invitations expire after five minutes. A new invitation replaces the previous one.
-- **Track your progress** on the HUD. Notifications announce new abilities as you unlock them. Team milestones appear in server chat, while solo milestones stay private.
+- **Invite friends** from the team menu. Invitations expire after five minutes. A new invitation can replace a pending one after 10 seconds. Open the team menu or run `/together info` to review it.
+- **Track your progress** on the HUD. Notifications announce new abilities as you unlock them. Your team sees a milestone animation. Other players see a short chat summary. Solo milestones stay private.
 
 > [!IMPORTANT]
 > A new team starts with its founder’s progress. **Joining an existing team replaces your personal advancement progress with the team’s.** If you leave or get kicked, your progress on shared advancements resets and you must wait one hour before creating or joining a team.
@@ -42,13 +42,14 @@ Use **Minecraft Java 26.3**, **Java 25**, **Fabric Loader 0.20.1**, and **Fabric
 
 ## Commands and HUD
 
-Most team actions are available from the **K** menu. You can also use chat commands.
+Most team actions are available from the **K** menu. You can also use chat commands. Team updates appear as toasts. Errors appear above the hotbar or below the open team menu.
 
 | Action | Command |
 | --- | --- |
 | Create a team | `/together create Foxes` |
 | Invite a player | `/together invite <player>` |
 | Accept or decline an invitation | `/together accept` · `/together decline` |
+| Open the leaderboard | `/together top` |
 | List teams or view a roster | `/together list` · `/together info [team]` |
 | Leave your team | `/together leave` |
 | Show or hide the progress panel | `/atdhud toggle` |
@@ -59,7 +60,9 @@ Team leaders can rename the team with `/together rename <name>`, transfer leader
 
 ## Event timer and standings
 
-Before the event, the boss bar counts down to the start. During the event, it shows the time remaining and the leading team or solo player. Ties go to whoever reached the score first.
+Open the leaderboard from the **K** menu or run `/together top`. Teams and solo players enter the same leaderboard with their first point and remain listed while offline. Hover over an entry to see its roster. Use the center button to jump to your position. The leaderboard checks for updates every five seconds while open.
+
+Before the event, the boss bar counts down to the start. During the event, it shows the time remaining and the leading team or solo player. Ties go to whoever reached the score first. The bar updates immediately. Chat announces a new leader after 10 seconds in first place, at most once a minute.
 
 Use the timer button in the **K** menu or run `/together timer` to toggle the bar. The server remembers your preference. Chat announcements stay visible even when the bar is hidden.
 

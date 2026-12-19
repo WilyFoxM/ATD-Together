@@ -51,6 +51,11 @@ public final class TogetherHud {
     private static int demoStep = -1;
     private static float fill = 0;
     private static long lastFrame;
+    private static AbilityType blocked;
+    private static boolean lockDemo;
+    private static long lockedAt, lastAttempt;
+    private static AbilityType lastBlocked;
+    private static final int LOCK_DURATION = 2600;
 
     private static long now() {
         return System.nanoTime() / 1_000_000L;
@@ -58,6 +63,8 @@ public final class TogetherHud {
 
     public static void register() {
         TeamScreen.register();
+        net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback.EVENT.register(
+                image -> image instanceof LockedItemTooltip tooltip ? tooltip : null);
         if (Files.isRegularFile(FILE)) {
             try (var in = Files.newBufferedReader(FILE)) {
                 settings.load(in);
@@ -89,6 +96,25 @@ public final class TogetherHud {
                                 literal("atdhud")
                                         .then(Trailer.command())
                                         .then(literal("menu").executes(c -> TeamScreen.preview()))
+                                        .then(
+                                                literal("ranking")
+                                                        .executes(
+                                                                c ->
+                                                                        TeamScreen.preview(
+                                                                                RankingScreen
+                                                                                        ::new)))
+                                        .then(
+                                                literal("lock")
+                                                        .executes(
+                                                                c -> {
+                                                                    Trailer.stop();
+                                                                    stopDemo();
+                                                                    lockDemo = true;
+                                                                    blocked =
+                                                                            AbilityType.OPEN_CHEST;
+                                                                    lockedAt = now();
+                                                                    return 1;
+                                                                }))
                                         .then(
                                                 literal("demo")
                                                         .executes(
@@ -175,7 +201,14 @@ public final class TogetherHud {
         clearEvents();
     }
 
+    private static String error = "";
+    private static long errorAt;
+
     private static void clearEvents() {
+        error = "";
+
+        blocked = lastBlocked = null;
+        lockDemo = false;
         awardAt = milestoneAt = 0;
         timing.reset();
         toastGeneration++;
@@ -184,18 +217,73 @@ public final class TogetherHud {
 
     private static void receive(TogetherHudPayload msg) {
         if (!msg.kind().equals("progress")) {
-            if (demoAt != 0 || Trailer.active()) return;
+            if (Trailer.active()) return;
+            if (demoAt != 0) stopDemo();
             String name = msg.actor();
             String heading = "Команда " + msg.team();
+            var player = Minecraft.getInstance().player;
+            boolean self = player != null && player.getScoreboardName().equals(name);
+            String detail = msg.title().getString();
             switch (msg.kind()) {
                 case "milestone" -> celebrate(msg.total());
                 case "invite" -> invite(name, msg.team());
-                case "join" -> social(name, heading, name + " в команде");
-                case "leave" -> social(name, "Выход из " + msg.team(), name);
-                case "kick" -> social(name, "Исключение из " + msg.team(), name);
-                case "leader" -> social(name, "Новый лидер " + msg.team(), name);
-                case "disband" -> social("", heading, "Команда распущена");
+                case "error" -> {
+                    String text = detail.replaceFirst("^◆ ", "");
+                    if (!text.equals(error) || now() - errorAt >= 3200) {
+                        error = text;
+                        errorAt = now();
+                        blocked = null;
+                        lockDemo = false;
+                    }
+                    return;
+                }
+                case "success" -> {
+                    String text = detail.replaceFirst("^◆ ", "");
+                    int split = text.indexOf(". ");
+                    if (split < 0 && Minecraft.getInstance().font.width(text) > 122)
+                        split = text.indexOf(' ');
+                    social(
+                            "success",
+                            "",
+                            split < 0 ? "Готово" : text.substring(0, split),
+                            split < 0 ? text : text.substring(split + 1).strip());
+                }
+                case "create" -> social("create", name, heading, "Команда создана");
+                case "rename" -> social("rename", "", "Новое название", msg.team());
+                case "join" ->
+                        social(
+                                "member:" + name,
+                                name,
+                                heading,
+                                self ? "Вы в команде" : "+ " + name);
+                case "leave", "kick" -> {
+                    boolean kicked = msg.kind().equals("kick");
+                    String label =
+                            self
+                                    ? (kicked ? "Вас исключили" : "Вы вышли")
+                                    : kicked ? "Исключён" : "Вышел";
+                    if (self)
+                        social(
+                                "member:" + name,
+                                name,
+                                label + " · " + msg.team(),
+                                "Прогресс сброшен");
+                    else if (detail.isEmpty())
+                        social("member:" + name, name, label + " · " + msg.team(), name);
+                    else social("member:" + name, name, "− " + name, "Лидер · " + detail);
+                }
+                case "leader" ->
+                        social(
+                                "leader",
+                                name,
+                                "Новый лидер " + msg.team(),
+                                self ? "Теперь это вы" : name);
+                case "disband" -> social("disband", "", heading, "Команда распущена");
+                default -> {
+                    return;
+                }
             }
+            if (self || msg.kind().equals("success") || msg.kind().equals("create")) error = "";
             return;
         }
         int old = count;
@@ -292,11 +380,30 @@ public final class TogetherHud {
     }
 
     private static void invite(String name, String teamName) {
-        Minecraft.getInstance().gui.toastManager().addToast(Notice.invitation(name, teamName));
+        enqueue("invite", Notice.invitation(name, teamName));
     }
 
-    private static void social(String name, String heading, String line) {
-        addNotice(name, heading, line, ItemStack.EMPTY);
+    private static void social(String key, String name, String heading, String line) {
+        enqueue(key, new Notice(name, heading, line, ItemStack.EMPTY));
+    }
+
+    private static void enqueue(String key, Notice notice) {
+        var manager = Minecraft.getInstance().gui.toastManager();
+        var current = manager.getToast(Notice.class, key);
+        if (current != null
+                && current.generation == toastGeneration
+                && current.visibility == Toast.Visibility.SHOW) {
+            if (!current.heading.equals(notice.heading) || !current.line.equals(notice.line)) {
+                current.actor = notice.actor;
+                current.heading = notice.heading;
+                current.line = notice.line;
+                if (current.duration != 0)
+                    current.duration = Math.max(current.duration, current.elapsed + 2200);
+            }
+            return;
+        }
+        notice.token = key;
+        manager.addToast(notice);
     }
 
     private static void addNotice(String actor, String heading, String line, ItemStack icon) {
@@ -305,7 +412,15 @@ public final class TogetherHud {
 
     static final class Notice implements Toast {
         private final int generation = toastGeneration;
-        private final String actor, heading, line;
+        private String actor, heading, line;
+        private Object token = Toast.NO_TOKEN;
+        private long elapsed;
+
+        @Override
+        public Object getToken() {
+            return token;
+        }
+
         private final ItemStack icon;
         private final boolean invitation;
 
@@ -313,7 +428,7 @@ public final class TogetherHud {
             return new Notice(
                     actor,
                     "Приглашение в " + teamName,
-                    "Откройте меню команды",
+                    "Меню команды · 5 мин",
                     ItemStack.EMPTY,
                     true);
         }
@@ -345,6 +460,7 @@ public final class TogetherHud {
                 visibility = Visibility.HIDE;
                 return;
             }
+            this.elapsed = elapsed;
             if (duration == 0) {
                 duration = timing.duration(now(), manager.getNotificationDisplayTimeMultiplier());
                 if (icon.isEmpty()) play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
@@ -420,7 +536,7 @@ public final class TogetherHud {
                 unlock(AbilityType.OPEN_CHEST, 1);
                 celebrate(250);
             }
-            case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
+            case 4 -> social("member:FoxBeta", "FoxBeta", "Команда Foxes", "FoxBeta в команде");
             case 5 -> unlock(AbilityType.SPRINT, 1);
             case 6 -> invite("FoxBeta", "Foxes");
             default -> {
@@ -430,15 +546,73 @@ public final class TogetherHud {
         }
     }
 
+    static boolean drawError(
+            GuiGraphicsExtractor g, Font font, int center, int bottom, int maxWidth) {
+        long age = now() - errorAt;
+        if (error.isEmpty() || age >= 3200) return false;
+        int width = Math.min(maxWidth, Math.max(136, font.width(error) + 28));
+        var lines = font.split(Component.literal(error), width - 28);
+        int height = lines.size() * 10 + 10;
+        int x = center - width / 2, y = bottom - height;
+        TeamArt.frame(g, x, y, width, height, 0xffa65346);
+        int mid = y + height / 2;
+        g.fill(x + 8, mid - 5, x + 10, mid + 1, 0xffff907e);
+        g.fill(x + 8, mid + 3, x + 10, mid + 5, 0xffff907e);
+        for (int i = 0; i < lines.size(); i++)
+            g.text(font, lines.get(i), x + 18, y + 5 + i * 10, 0xffffa696, false);
+        return true;
+    }
+
+    public static boolean onLockMessage(Component message) {
+        AbilityType ability = LockCard.fromMessage(message);
+        if (ability == null || LockCard.current(ability) == null) return false;
+        long time = now();
+        // Coalesce client/server echoes and held keys, even after the card slides away.
+        if (ability != lastBlocked || time - lastAttempt > 450) {
+            if (lockDemo || ability != blocked || time - lockedAt >= LOCK_DURATION) {
+                lockDemo = false;
+                error = "";
+                blocked = ability;
+                lockedAt = time;
+            }
+        }
+        lastBlocked = ability;
+        lastAttempt = time;
+        return true;
+    }
+
+    private static void drawLock(GuiGraphicsExtractor g, Font font, long time) {
+        if (blocked == null) return;
+        long age = time - lockedAt;
+        var card = lockDemo ? new LockCard(blocked, 12, 20) : LockCard.current(blocked);
+        if (age >= LOCK_DURATION || card == null) {
+            blocked = null;
+            lockDemo = false;
+            return;
+        }
+        boolean reward = awardAt != 0 && time - awardAt < 3100;
+        int width = Math.min(g.guiWidth() - 16, card.width(font));
+        int y = g.guiHeight() - (reward ? 139 : 116) + slide(age, LOCK_DURATION);
+        card.draw(g, font, (g.guiWidth() - width) / 2, y, width);
+    }
+
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof TeamScreen
+                || mc.gui.screen() instanceof RankingScreen
                 || mc.player == null
                 || mc.gui.hud.isHidden()
                 || mc.getDebugOverlay().showDebugScreen()) return;
         long time = now();
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;
+        boolean rewardVisible = awardAt != 0 && time - awardAt < 3100;
+        if (!drawError(
+                g,
+                mc.font,
+                g.guiWidth() / 2,
+                g.guiHeight() - (rewardVisible ? 98 : 73),
+                Math.min(300, g.guiWidth() - 16))) drawLock(g, mc.font, time);
         if (!demo && count < 0) return;
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight();

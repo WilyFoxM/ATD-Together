@@ -43,7 +43,7 @@ final class TeamScreen extends Screen {
             INSET = 0xff201c1e;
     private static final int MANAGE_ROW = 80, ROW_STEP = 27;
 
-    private static boolean previewRequested;
+    private static java.util.function.Supplier<Screen> previewRequested;
     private static KeyMapping open;
     private static int sequence;
     private final ItemStack star = new ItemStack(Items.NETHER_STAR);
@@ -61,6 +61,7 @@ final class TeamScreen extends Screen {
     private int color = MUTED;
 
     static void register() {
+        RankingScreen.register();
         open =
                 KeyMappingHelper.registerKeyMapping(
                         new KeyMapping(
@@ -79,13 +80,11 @@ final class TeamScreen extends Screen {
                                         }));
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
-                    if (previewRequested) {
-                        previewRequested = false;
-                        if (client.player != null && client.gui.screen() == null) {
-                            var screen = new TeamScreen();
-                            screen.sample(false);
-                            client.gui.setScreen(screen);
-                        }
+                    if (previewRequested != null) {
+                        var factory = previewRequested;
+                        previewRequested = null;
+                        if (client.player != null && client.gui.screen() == null)
+                            client.gui.setScreen(factory.get());
                     }
                     while (open.consumeClick()) {
                         if (client.player != null
@@ -104,9 +103,18 @@ final class TeamScreen extends Screen {
     private long opened = System.nanoTime();
 
     static int preview() {
+        return preview(
+                () -> {
+                    var screen = new TeamScreen();
+                    screen.sample(false);
+                    return screen;
+                });
+    }
+
+    static int preview(java.util.function.Supplier<Screen> factory) {
         Trailer.stop();
         stopDemo();
-        previewRequested = true;
+        previewRequested = factory;
         return 1;
     }
 
@@ -319,9 +327,20 @@ final class TeamScreen extends Screen {
         switch (page) {
             case HOME -> {
                 button(
-                        216,
+                        185,
                         13,
-                        66,
+                        51,
+                        "Рейтинг",
+                        false,
+                        () -> {
+                            pending = 0;
+                            ticks = 60; // Refresh membership as soon as the player returns.
+                            minecraft.gui.setScreen(new RankingScreen(this, preview));
+                        });
+                button(
+                        239,
+                        13,
+                        45,
                         "Таймер",
                         false,
                         () -> {
@@ -464,60 +483,18 @@ final class TeamScreen extends Screen {
 
     private Button button(int left, int top, int w, String label, boolean primary, Runnable press) {
         return addRenderableWidget(
-                new Button(
+                TeamArt.button(
+                        font,
                         x + scaled(left),
                         y + scaled(top),
-                        scaled(w),
-                        scaled(22),
-                        Component.literal(fit(font, label, w - 6)),
-                        b -> {
+                        scale,
+                        w,
+                        label,
+                        primary,
+                        primary && page == Page.CONFIRM && confirmation != Action.TRANSFER,
+                        () -> {
                             if (!changing()) press.run();
-                        },
-                        supplier -> supplier.get()) {
-                    @Override
-                    protected void extractContents(
-                            GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-                        g.pose().pushMatrix();
-                        g.pose().translate(getX(), getY());
-                        g.pose().scale(scale, scale);
-                        boolean danger =
-                                active
-                                        && primary
-                                        && page == Page.CONFIRM
-                                        && confirmation != Action.TRANSFER;
-                        boolean gold = active && primary && !danger;
-                        boolean hover = active && isHoveredOrFocused();
-                        int edge =
-                                !active
-                                        ? LINE
-                                        : hover ? TEXT : danger ? RED : gold ? GOLD : 0xff897565;
-                        int amber = hover ? 0xffa3541c : 0xff813e17;
-                        int fill =
-                                danger
-                                        ? (hover ? 0xff963e37 : 0xff712e2b)
-                                        : gold ? amber : 0xff43393a;
-                        g.fill(0, 0, w, 22, 0xff141214);
-                        g.fill(1, 1, w - 1, 20, edge);
-                        g.fill(2, 2, w - 2, 19, active ? fill : INSET);
-                        if (active) {
-                            g.fill(
-                                    2,
-                                    2,
-                                    w - 2,
-                                    3,
-                                    danger ? 0xffbf5b4e : gold ? 0xffdc8938 : 0xff71605b);
-                            g.fill(
-                                    2,
-                                    17,
-                                    w - 2,
-                                    19,
-                                    danger ? 0xff471d1d : gold ? 0xff532812 : 0xff30282c);
-                        }
-                        int labelX = (w - font.width(getMessage())) / 2;
-                        g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
-                        g.pose().popMatrix();
-                    }
-                });
+                        }));
     }
 
     private String heading() {
@@ -539,12 +516,13 @@ final class TeamScreen extends Screen {
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
         panel(g, 0, 0, WIDTH, HEIGHT);
-        TeamArt.banner(g);
+        TeamArt.banner(g, WIDTH);
         if (view != null) {
             header(g);
             drawPage(g);
         }
         String feedback = changing() || (view == null && pending != 0) ? "Загрузка…" : status;
+        if (!preview && feedback.isEmpty()) drawError(g, font, WIDTH / 2, HEIGHT + 24, WIDTH);
         if (!feedback.isEmpty()) {
             var lines = font.split(Component.literal(feedback), 286);
             for (int i = 0; i < Math.min(2, lines.size()); i++)

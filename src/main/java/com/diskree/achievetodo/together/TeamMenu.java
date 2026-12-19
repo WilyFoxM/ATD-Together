@@ -1,26 +1,29 @@
 package com.diskree.achievetodo.together;
 
+import static com.diskree.achievetodo.together.Together.teams;
+
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
+import java.util.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.*;
-
-import static com.diskree.achievetodo.together.Together.teams;
-
 final class TeamMenu {
     static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(TeamRequest.ID, (request, context) -> {
-            ServerPlayer p = context.player();
-            var server = p.level().getServer();
-            server.execute(() -> {
-                if (server.getPlayerList().getPlayer(p.getUUID()) != p) return;
-                var result = apply(p, request);
-                ServerPlayNetworking.send(p, view(p, request, result));
-            });
-        });
+        ServerPlayNetworking.registerGlobalReceiver(
+                TeamRequest.ID,
+                (request, context) -> {
+                    ServerPlayer p = context.player();
+                    var server = p.level().getServer();
+                    server.execute(
+                            () -> {
+                                if (server.getPlayerList().getPlayer(p.getUUID()) != p) return;
+                                var result = apply(p, request);
+                                if (result != null) Together.feedback(p, result);
+                                ServerPlayNetworking.send(p, view(p, request, result));
+                            });
+                });
     }
 
     private static TeamService.Result apply(ServerPlayer p, TeamRequest request) {
@@ -37,13 +40,22 @@ final class TeamMenu {
             case CREATE -> TeamService.create(value, p);
             case ACCEPT -> TeamCommands.accept(p, value);
             case DECLINE -> TeamCommands.decline(p, value);
-            case RENAME, TRANSFER, KICK -> TeamCommands.manage(server, team, actor, false,
-                action.name().toLowerCase(Locale.ROOT), value);
+            case RENAME, TRANSFER, KICK ->
+                    TeamCommands.manage(
+                            server,
+                            team,
+                            actor,
+                            false,
+                            action.name().toLowerCase(Locale.ROOT),
+                            value);
             case LEAVE -> TeamService.remove(server, actor, p.getScoreboardName());
             case INVITE -> {
                 UUID target;
-                try { target = UUID.fromString(value); }
-                catch (IllegalArgumentException ex) { yield TeamService.Result.fail("Игрок не найден."); }
+                try {
+                    target = UUID.fromString(value);
+                } catch (IllegalArgumentException ex) {
+                    yield TeamService.Result.fail("Игрок не найден.");
+                }
                 yield TeamCommands.invite(p, server.getPlayerList().getPlayer(target));
             }
             default -> throw new IllegalStateException();
@@ -58,25 +70,52 @@ final class TeamMenu {
         List<Person> candidates = List.of();
         if (team != null) {
             for (UUID member : team.members()) {
-                members.add(new Person(member, teams().names.getOrDefault(member, member.toString()),
-                    member.equals(team.leader()), players.getPlayer(member) != null));
+                members.add(
+                        new Person(
+                                member,
+                                teams().names.getOrDefault(member, member.toString()),
+                                member.equals(team.leader()),
+                                players.getPlayer(member) != null));
             }
-            if (request.action() == TeamRequest.Action.PLAYERS && team.leader().equals(id) && !team.isFull()) {
+            if (request.action() == TeamRequest.Action.PLAYERS
+                    && team.leader().equals(id)
+                    && !team.isFull()) {
                 long now = System.currentTimeMillis();
-                candidates = players.getPlayers().stream()
-                    .filter(other -> teams().teamOf(other.getUUID()) == null
-                        && teams().cooldowns.getOrDefault(other.getUUID(), 0L) <= now)
-                    .map(other -> new Person(other.getUUID(), other.getScoreboardName(), false, true))
-                    .sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER))
-                    .limit(10000).toList();
+                candidates =
+                        players.getPlayers().stream()
+                                .filter(
+                                        other ->
+                                                teams().teamOf(other.getUUID()) == null
+                                                        && teams().cooldowns
+                                                                        .getOrDefault(
+                                                                                other.getUUID(), 0L)
+                                                                <= now)
+                                .map(
+                                        other ->
+                                                new Person(
+                                                        other.getUUID(),
+                                                        other.getScoreboardName(),
+                                                        false,
+                                                        true))
+                                .sorted(
+                                        Comparator.comparing(
+                                                Person::name, String.CASE_INSENSITIVE_ORDER))
+                                .limit(10000)
+                                .toList();
             }
         }
         var invite = team == null ? TeamCommands.current(id) : null;
         var from = invite == null ? null : teams().byId(invite.team());
-        return new TeamView(request.sequence(), result == null || result.ok(),
-            result == null ? "" : result.message().getString(),
-            team == null ? "" : team.id().toString(), team == null ? "" : team.name(), members,
-            from == null ? "" : from.name(), from == null ? "" : teams().names.getOrDefault(from.leader(), ""),
-            from == null ? "" : invite.token().toString(), candidates);
+        return new TeamView(
+                request.sequence(),
+                result == null || result.ok(),
+                "",
+                team == null ? "" : team.id().toString(),
+                team == null ? "" : team.name(),
+                members,
+                from == null ? "" : from.name(),
+                from == null ? "" : teams().names.getOrDefault(from.leader(), ""),
+                from == null ? "" : invite.token().toString(),
+                candidates);
     }
 }

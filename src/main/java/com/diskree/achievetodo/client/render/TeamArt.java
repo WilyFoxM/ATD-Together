@@ -1,11 +1,60 @@
 package com.diskree.achievetodo.client.render;
 
-import static com.diskree.achievetodo.client.render.TogetherHud.GOLD;
+import static com.diskree.achievetodo.client.render.TogetherHud.*;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
 
 final class TeamArt {
     private TeamArt() {}
+
+    static Button button(
+            Font font,
+            int x,
+            int y,
+            float scale,
+            int w,
+            String label,
+            boolean primary,
+            boolean danger,
+            Runnable press) {
+        return new Button(
+                x,
+                y,
+                Math.round(scale * w),
+                Math.round(scale * 22),
+                Component.literal(fit(font, label, w - 6)),
+                b -> press.run(),
+                supplier -> supplier.get()) {
+            @Override
+            protected void extractContents(
+                    GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+                g.pose().pushMatrix();
+                g.pose().translate(getX(), getY());
+                g.pose().scale(scale, scale);
+                boolean gold = active && primary && !danger;
+                boolean hover = active && isHoveredOrFocused();
+                int edge =
+                        !active
+                                ? 0xff55463c
+                                : hover ? TEXT : danger ? 0xffff8777 : gold ? GOLD : 0xff897565;
+                int amber = hover ? 0xffa3541c : 0xff813e17;
+                int fill = danger ? (hover ? 0xff963e37 : 0xff712e2b) : gold ? amber : 0xff43393a;
+                g.fill(0, 0, w, 22, 0xff141214);
+                g.fill(1, 1, w - 1, 20, edge);
+                g.fill(2, 2, w - 2, 19, active ? fill : 0xff201c1e);
+                if (active) {
+                    g.fill(2, 2, w - 2, 3, danger ? 0xffbf5b4e : gold ? 0xffdc8938 : 0xff71605b);
+                    g.fill(2, 17, w - 2, 19, danger ? 0xff471d1d : gold ? 0xff532812 : 0xff30282c);
+                }
+                int labelX = (w - font.width(getMessage())) / 2;
+                g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
+                g.pose().popMatrix();
+            }
+        };
+    }
 
     static void frame(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge) {
         g.fill(x, y, x + w, y + h, 0xff161317);
@@ -14,11 +63,13 @@ final class TeamArt {
         g.fill(x + 2, y + 2, x + w - 2, y + 3, 0xff3d3333);
     }
 
-    static void banner(GuiGraphicsExtractor g) {
-        g.fill(2, 2, 318, 46, 0xff24202c);
-        g.fill(2, 30, 318, 46, 0xff332838);
-        g.fill(2, 38, 318, 46, 0xff503442);
-        g.fill(2, 46, 318, 47, 0xff95623f);
+    static void banner(GuiGraphicsExtractor g, int width) {
+        g.fill(2, 2, width - 2, 46, 0xff24202c);
+        g.fill(2, 30, width - 2, 46, 0xff332838);
+        g.fill(2, 38, width - 2, 46, 0xff503442);
+        g.fill(2, 46, width - 2, 47, 0xff95623f);
+        g.pose().pushMatrix();
+        g.pose().translate((width - 320) / 2, 0);
         // Moon and stepped ridges between the crest and controls.
         g.fill(170, 9, 180, 23, 0xffffc973);
         g.fill(168, 11, 182, 21, 0xffffc973);
@@ -38,11 +89,12 @@ final class TeamArt {
         pine(g, 187, 29);
         pine(g, 207, 18);
         pine(g, 214, 28);
-        g.fill(2, 42, 318, 46, 0xff201c26);
+        g.pose().popMatrix();
+        g.fill(2, 42, width - 2, 46, 0xff201c26);
         g.fill(4, 4, 7, 11, GOLD);
         g.fill(4, 4, 12, 6, GOLD);
-        g.fill(313, 4, 316, 11, GOLD);
-        g.fill(308, 4, 316, 6, GOLD);
+        g.fill(width - 7, 4, width - 4, 11, GOLD);
+        g.fill(width - 12, 4, width - 4, 6, GOLD);
     }
 
     private static void peak(GuiGraphicsExtractor g, int x, int top, int light, int dark) {

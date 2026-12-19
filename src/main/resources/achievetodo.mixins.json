@@ -145,6 +145,7 @@
     "client.BossOverlayAccessor",
     "client.EventRibbonMixin",
     "client.TrailerHudMixin",
+    "client.LockedItemTooltipMixin",
     "client.ToastInstanceMixin",
     "client.ToastManagerMixin",
     "client.AdvancementWidgetMixin",

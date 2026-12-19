@@ -20,6 +20,30 @@ public final class Together {
     private static final Set<UUID> dirty = new LinkedHashSet<>();
     private static EventBar event;
 
+    // Batch simultaneous milestones for spectators. Members already saw their own animation.
+    private record Milestone(String name, int points, List<UUID> members) {}
+
+    private static final Map<UUID, Milestone> milestones = new LinkedHashMap<>();
+    private static int publishAt;
+
+    private static void publishMilestones(MinecraftServer server) {
+        if (milestones.isEmpty() || server.getTickCount() < publishAt) return;
+        for (var viewer : server.getPlayerList().getPlayers()) {
+            var line = Palette.accent("◆ Вехи ");
+            int count = 0;
+            for (var entry : milestones.values()) {
+                if (entry.members().contains(viewer.getUUID())) continue;
+                if (++count > 3) continue;
+                if (count > 1) line.append(Palette.muted(" · "));
+                line.append(Palette.teamTag(entry.name()))
+                        .append(Palette.text(" " + entry.points()));
+            }
+            if (count > 3) line.append(Palette.muted(" · ещё " + (count - 3)));
+            if (count > 0) viewer.sendSystemMessage(line);
+        }
+        milestones.clear();
+    }
+
     static EventBar event() {
         return event;
     }
@@ -40,16 +64,27 @@ public final class Together {
                                 prev.size + 1));
     }
 
-    static void notice(ServerPlayer recipient, String kind, Team team, ServerPlayer actor) {
+    static void feedback(ServerPlayer recipient, TeamService.Result result) {
+        if (result.notified().contains(recipient.getUUID())) return;
         send(
                 recipient,
                 new TogetherHudPayload(
-                        kind, team.name(), actor.getScoreboardName(), Component.empty(), 0, 0));
+                        result.ok() ? "success" : "error", "", "", result.message(), 0, 0));
     }
 
     static void notifyMembers(MinecraftServer server, Team team, String kind, String actor) {
-        var payload = new TogetherHudPayload(kind, team.name(), actor, Component.empty(), 0, 0);
-        for (UUID id : team.members()) {
+        notifyPlayers(server, team.members(), kind, team.name(), actor, Component.empty());
+    }
+
+    static void notifyPlayers(
+            MinecraftServer server,
+            List<UUID> recipients,
+            String kind,
+            String team,
+            String actor,
+            Component detail) {
+        var payload = new TogetherHudPayload(kind, team, actor, detail, 0, 0);
+        for (UUID id : recipients) {
             var member = server.getPlayerList().getPlayer(id);
             if (member != null) send(member, payload);
         }
@@ -141,14 +176,8 @@ public final class Together {
                     var member = server.getPlayerList().getPlayer(id);
                     if (member != null) send(member, event);
                 }
-                server.getPlayerList()
-                        .broadcastSystemMessage(
-                                Palette.info(
-                                        Palette.teamTag(team.name())
-                                                .append(Palette.text(" достигла рубежа в "))
-                                                .append(Palette.accent(Integer.toString(milestone)))
-                                                .append(Palette.text(" достижений!"))),
-                                false);
+                if (milestones.isEmpty()) publishAt = server.getTickCount() + 100;
+                milestones.put(team.id(), new Milestone(team.name(), milestone, team.members()));
             }
         }
         send(
@@ -183,6 +212,7 @@ public final class Together {
 
     public static void register() {
         TeamMenu.register();
+        Ranking.register();
         ServerLifecycleEvents.SERVER_STARTING.register(
                 s -> {
                     var dir = s.getWorldPath(LevelResource.ROOT).resolve("atd-together");
@@ -209,6 +239,7 @@ public final class Together {
                     store = null;
                     dirty.clear();
                     bursts.clear();
+                    milestones.clear();
                     TeamCommands.clear();
                 });
         ServerTickEvents.END_SERVER_TICK.register(
@@ -223,6 +254,7 @@ public final class Together {
                             else bursts.remove(id);
                         }
                     }
+                    publishMilestones(s);
                     event.tick();
                 });
         CommandRegistrationCallback.EVENT.register(

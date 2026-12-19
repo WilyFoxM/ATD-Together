@@ -11,9 +11,13 @@ import java.util.*;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 final class TeamCommands {
+    private static final long INVITE_TTL_MS = 300_000L;
+    private static final long INVITE_COOLDOWN_MS = 10_000L;
+
     record Invite(UUID team, UUID token, long expires) {}
 
     private static final Map<UUID, Invite> invites = new HashMap<>();
@@ -66,7 +70,7 @@ final class TeamCommands {
                                                 }))
                         .then(
                                 literal("info")
-                                        .executes(c -> info(c, own(c)))
+                                        .executes(TeamCommands::ownInfo)
                                         .then(
                                                 argument("team", StringArgumentType.word())
                                                         .executes(c -> info(c, named(c)))))
@@ -92,7 +96,7 @@ final class TeamCommands {
                                                                                                                         "/together info "
                                                                                                                                 + team
                                                                                                                                         .name()))));
-                                                    return reply(c, TeamService.Result.ok(text));
+                                                    return report(c, text);
                                                 }))
                         .then(
                                 literal("invite")
@@ -111,6 +115,14 @@ final class TeamCommands {
                                                                                                         "player"))))))
                         .then(
                                 literal("decline")
+                                        .executes(
+                                                c ->
+                                                        reply(
+                                                                c,
+                                                                decline(
+                                                                        c.getSource()
+                                                                                .getPlayerOrException(),
+                                                                        null)))
                                         .then(
                                                 argument("token", StringArgumentType.word())
                                                         .executes(
@@ -145,6 +157,15 @@ final class TeamCommands {
                                                                                         word(
                                                                                                 c,
                                                                                                 "token"))))));
+        root.then(
+                literal("top")
+                        .executes(
+                                c -> {
+                                    Together.event()
+                                            .ranking
+                                            .send(c.getSource().getPlayerOrException(), 0, 0);
+                                    return 1;
+                                }));
         var timer =
                 literal("timer")
                         .executes(
@@ -205,17 +226,11 @@ final class TeamCommands {
                                                                                                     .add(
                                                                                                             team,
                                                                                                             player);
-                                                                                    if (result
-                                                                                            .ok()) {
+                                                                                    if (result.ok())
                                                                                         invites
                                                                                                 .remove(
                                                                                                         player
                                                                                                                 .getUUID());
-                                                                                        player
-                                                                                                .sendSystemMessage(
-                                                                                                        result
-                                                                                                                .message());
-                                                                                    }
                                                                                     return reply(
                                                                                             c,
                                                                                             result);
@@ -295,7 +310,10 @@ final class TeamCommands {
                 return TeamService.Result.fail("Нужно от 1 до 5 латинских букв.");
             Team other = teams().byName(name);
             if (other != null && other != team) return TeamService.Result.fail("Название занято.");
+            if (team.name().equals(name))
+                return TeamService.Result.fail("У команды уже это название.");
             team.rename(name);
+            Together.notifyMembers(server, team, "rename", name);
             teams().standings
                     .update(team.id(), name, false, AdvancementSync.completedCount(server, team));
             teams().markDirty();
@@ -304,26 +322,26 @@ final class TeamCommands {
                 if (p != null) Together.changed(p);
             }
             return TeamService.Result.ok(
-                    Palette.text("Новое название ").append(Palette.teamTag(name)));
+                            Palette.text("Новое название ").append(Palette.teamTag(name)))
+                    .announced(team.members());
         }
         String member = value;
         for (UUID id : team.members()) {
             if (!member.equalsIgnoreCase(name(id)) && !id.toString().equalsIgnoreCase(member))
                 continue;
             if (action.equals("transfer")) {
+                if (id.equals(team.leader()))
+                    return TeamService.Result.fail("Этот игрок уже лидер.");
                 invalidate(team);
-                if (!id.equals(team.leader()))
-                    Together.notifyMembers(server, team, "leader", name(id));
+                Together.notifyMembers(server, team, "leader", name(id));
                 team.setLeader(id);
                 teams().markDirty();
-                return TeamService.Result.ok(Palette.text("Лидер команды — " + name(id)));
+                return TeamService.Result.ok(Palette.text("Лидер команды — " + name(id)))
+                        .announced(team.members());
             }
             if (!admin && id.equals(team.leader()))
                 return TeamService.Result.fail("Для выхода используйте /together leave.");
-            var result = TeamService.remove(server, id, name(id), true);
-            var target = server.getPlayerList().getPlayer(id);
-            if (target != null) target.sendSystemMessage(result.message());
-            return result;
+            return TeamService.remove(server, id, name(id), true);
         }
         return TeamService.Result.fail("Игрок не состоит в этой команде.");
     }
@@ -331,7 +349,7 @@ final class TeamCommands {
     static TeamService.Result decline(ServerPlayer player, String token) {
         UUID id = player.getUUID();
         Invite invite = current(id);
-        if (invite == null || !invite.token.toString().equals(token))
+        if (invite == null || (token != null && !invite.token.toString().equals(token)))
             return TeamService.Result.fail("Приглашение недействительно.");
         invites.remove(id);
         return TeamService.Result.ok(Palette.text("Приглашение отклонено."));
@@ -344,36 +362,60 @@ final class TeamCommands {
         if (target == null) return TeamService.Result.fail("Игрок уже вышел из игры.");
         if (team.isFull() || teams().teamOf(target.getUUID()) != null)
             return TeamService.Result.fail("Команда заполнена или игрок уже в команде.");
-        var invite = new Invite(team.id(), UUID.randomUUID(), System.currentTimeMillis() + 300000L);
+        long now = System.currentTimeMillis();
+        var previous = current(target.getUUID());
+        if (previous != null && previous.expires() - now > INVITE_TTL_MS - INVITE_COOLDOWN_MS)
+            return TeamService.Result.fail(
+                    "Игрок уже получил приглашение. Повторите через 10 секунд.");
+        var invite = new Invite(team.id(), UUID.randomUUID(), now + INVITE_TTL_MS);
         invites.put(target.getUUID(), invite);
-        Together.notice(target, "invite", team, p);
-        target.sendSystemMessage(
-                Palette.info(
-                        Palette.teamTag(team.name())
-                                .append(
-                                        Palette.text(
-                                                " приглашает вас в команду. Приглашение действует 5 минут. Вступление заменит ваш прогресс командным. "))
-                                .append(
-                                        Palette.accent("[Вступить]")
-                                                .withStyle(
-                                                        s ->
-                                                                s.withUnderlined(true)
-                                                                        .withClickEvent(
-                                                                                new ClickEvent
-                                                                                        .RunCommand(
-                                                                                        "/together accept "
-                                                                                                + invite.token))))
-                                .append(
-                                        Palette.muted("  [Отклонить]")
-                                                .withStyle(
-                                                        s ->
-                                                                s.withUnderlined(true)
-                                                                        .withClickEvent(
-                                                                                new ClickEvent
-                                                                                        .RunCommand(
-                                                                                        "/together decline "
-                                                                                                + invite.token))))));
+        Together.notifyPlayers(
+                p.level().getServer(),
+                List.of(target.getUUID()),
+                "invite",
+                team.name(),
+                p.getScoreboardName(),
+                Component.empty());
         return TeamService.Result.ok(Palette.text("Приглашение отправлено."));
+    }
+
+    private static int ownInfo(CommandContext<CommandSourceStack> c)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var team = own(c);
+        if (team == null) {
+            var invite = current(c.getSource().getPlayerOrException().getUUID());
+            if (invite != null) {
+                var from = teams().byId(invite.team());
+                if (from != null) return report(c, invitation(from, invite));
+            }
+        }
+        return info(c, team);
+    }
+
+    private static Component invitation(Team team, Invite invite) {
+        return Palette.info(
+                Palette.teamTag(team.name())
+                        .append(
+                                Palette.text(
+                                        " приглашает вас в команду. Вступление заменит ваш прогресс командным. "))
+                        .append(
+                                Palette.accent("[Вступить]")
+                                        .withStyle(
+                                                s ->
+                                                        s.withUnderlined(true)
+                                                                .withClickEvent(
+                                                                        new ClickEvent.RunCommand(
+                                                                                "/together accept "
+                                                                                        + invite.token))))
+                        .append(
+                                Palette.muted("  [Отклонить]")
+                                        .withStyle(
+                                                s ->
+                                                        s.withUnderlined(true)
+                                                                .withClickEvent(
+                                                                        new ClickEvent.RunCommand(
+                                                                                "/together decline "
+                                                                                        + invite.token)))));
     }
 
     static TeamService.Result accept(ServerPlayer p, String token) {
@@ -411,7 +453,7 @@ final class TeamCommands {
                                                     ? " • офлайн"
                                                     : " • в игре")));
         }
-        return reply(c, TeamService.Result.ok(text));
+        return report(c, text);
     }
 
     private static String name(UUID id) {
@@ -435,7 +477,17 @@ final class TeamCommands {
         return reply(c, TeamService.Result.fail(reason));
     }
 
+    private static int report(CommandContext<CommandSourceStack> c, Component body) {
+        c.getSource().sendSuccess(() -> body, false);
+        return 1;
+    }
+
     private static int reply(CommandContext<CommandSourceStack> c, TeamService.Result result) {
+        var player = c.getSource().getPlayer();
+        if (player != null && !c.getSource().isSilent()) {
+            Together.feedback(player, result);
+            return result.ok() ? 1 : 0;
+        }
         if (result.ok()) c.getSource().sendSuccess(result::message, false);
         else c.getSource().sendFailure(result.message());
         return result.ok() ? 1 : 0;

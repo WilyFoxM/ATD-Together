@@ -9,7 +9,7 @@ import java.time.format.ResolverStyle;
 import java.util.Locale;
 import java.util.Properties;
 
-record EventSchedule(long start, long end) {
+public record EventSchedule(long start, long end) {
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT)
                     .withResolverStyle(ResolverStyle.STRICT);
@@ -35,7 +35,7 @@ record EventSchedule(long start, long end) {
         return LocalDateTime.parse(date, FORMAT).atZone(ZoneId.of("Europe/Moscow")).toEpochSecond();
     }
 
-    EventSchedule {
+    public EventSchedule {
         if (end <= start) throw new IllegalArgumentException("Event end must be after start");
     }
 
@@ -43,7 +43,7 @@ record EventSchedule(long start, long end) {
         return (float) Math.clamp((double) (end - now) / (end - start), 0.0, 1.0);
     }
 
-    String clock(long now) {
+    public String clock(long now) {
         if (now >= end) return "Финиш";
         long seconds = (now < start ? start : end) - now;
         String prefix = now < start ? "Старт " : "";
