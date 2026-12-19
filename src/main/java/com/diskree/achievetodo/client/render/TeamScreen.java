@@ -36,16 +36,18 @@ final class TeamScreen extends Screen {
         CONFIRM
     }
 
-    private static final int WIDTH = 300, HEIGHT = 214;
+    private static final int WIDTH = 320, HEIGHT = 208;
     private static final int GREEN = 0xff9edb8a,
             RED = 0xffff8777,
             LINE = 0xff55463c,
             INSET = 0xff201c1e;
-    private static final int MANAGE_ROW = 74, ROW_STEP = 25;
+    private static final int MANAGE_ROW = 80, ROW_STEP = 27;
+
+    private static boolean previewRequested;
     private static KeyMapping open;
     private static int sequence;
     private final ItemStack star = new ItemStack(Items.NETHER_STAR);
-    private final ItemStack letter = new ItemStack(Items.PAPER);
+
     private AbilityType iconFor;
     private ItemStack goalIcon;
     private int x, y, offset, pending, ticks;
@@ -77,6 +79,14 @@ final class TeamScreen extends Screen {
                                         }));
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
+                    if (previewRequested) {
+                        previewRequested = false;
+                        if (client.player != null && client.gui.screen() == null) {
+                            var screen = new TeamScreen();
+                            screen.sample(false);
+                            client.gui.setScreen(screen);
+                        }
+                    }
                     while (open.consumeClick()) {
                         if (client.player != null
                                 && client.gui.screen() == null
@@ -90,21 +100,62 @@ final class TeamScreen extends Screen {
         super(Component.translatable("key.achievetodo.team_menu"));
     }
 
-    // Detached view for filming. Never installed as the current screen or sent input.
-    private boolean filming;
+    private boolean preview;
+    private long opened = System.nanoTime();
 
-    static TeamScreen forTrailer(int width, int height) {
-        var screen = new TeamScreen();
-        screen.filming = true;
-        var player = screen.minecraft.player;
+    static int preview() {
+        Trailer.stop();
+        stopDemo();
+        previewRequested = true;
+        return 1;
+    }
+
+    private void sample(boolean inTeam) {
+        preview = true;
+        opened = System.nanoTime();
+        var player = minecraft.player;
+
         var members =
                 java.util.List.of(
                         new Person(player.getUUID(), player.getScoreboardName(), true, true),
                         new Person(new java.util.UUID(0, 2), "Ember", false, true),
-                        new Person(new java.util.UUID(0, 4), "Rowan", false, true));
-        screen.view =
-                new TeamView(
-                        0, true, "", "preview", "Foxes", members, "", "", "", java.util.List.of());
+                        new Person(new java.util.UUID(0, 4), "Rowan", false, false));
+        view =
+                inTeam
+                        ? new TeamView(
+                                0,
+                                true,
+                                "",
+                                "preview",
+                                "Foxes",
+                                members,
+                                "",
+                                "",
+                                "",
+                                java.util.List.of(
+                                        new Person(new java.util.UUID(0, 5), "Hazel", false, true),
+                                        new Person(
+                                                new java.util.UUID(0, 6), "NorthWind", false, true),
+                                        new Person(new java.util.UUID(0, 7), "Birch", false, true),
+                                        new Person(new java.util.UUID(0, 8), "Copper", false, true),
+                                        new Person(
+                                                new java.util.UUID(0, 9), "Juniper", false, true)))
+                        : new TeamView(
+                                0,
+                                true,
+                                "",
+                                "",
+                                "",
+                                java.util.List.of(),
+                                "Foxes",
+                                "Ember",
+                                "sample",
+                                java.util.List.of());
+    }
+
+    static TeamScreen forTrailer(int width, int height) {
+        var screen = new TeamScreen();
+        screen.sample(true);
         screen.width = width;
         screen.height = height;
         screen.init();
@@ -124,6 +175,13 @@ final class TeamScreen extends Screen {
     }
 
     private void send(Action action, String value) {
+        if (preview) {
+            if (action != Action.PLAYERS) {
+                status = "Предпросмотр · изменения не сохраняются";
+                color = MUTED;
+            }
+            return;
+        }
         ticks = 0;
         if (!ClientPlayNetworking.canSend(TeamRequest.ID)) {
             status = "Обновите мод на сервере";
@@ -141,7 +199,7 @@ final class TeamScreen extends Screen {
     }
 
     private void receive(TeamView next) {
-        if (next.sequence() != pending) return;
+        if (preview || next.sequence() != pending) return;
         boolean changed =
                 view == null
                         || !view.teamId().equals(next.teamId())
@@ -173,6 +231,7 @@ final class TeamScreen extends Screen {
 
     @Override
     public void tick() {
+        if (preview) return;
         if (++ticks >= 160 && pending != 0) {
             pending = 0;
             status = "Сервер не ответил. Обновляем данные…";
@@ -207,6 +266,12 @@ final class TeamScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (preview && page == Page.HOME && event.key() == InputConstants.KEY_SPACE) {
+            status = "";
+            sample(!joined());
+            rebuildWidgets();
+            return true;
+        }
         if (event.isEscape() && page != Page.HOME) {
             back();
             return true;
@@ -239,28 +304,28 @@ final class TeamScreen extends Screen {
 
     @Override
     protected void init() {
-        scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 12f) / HEIGHT));
+        scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 8f) / (HEIGHT + 24)));
         x = (width - scaled(WIDTH)) / 2;
-        y = (height - scaled(HEIGHT)) / 2;
+        y = (height - scaled(HEIGHT + 24)) / 2;
         input = null;
-        addRenderableWidget(
-                Button.builder(Component.literal("×"), b -> onClose())
-                        .bounds(x + scaled(270), y + scaled(10), scaled(20), scaled(20))
-                        .build());
+        button(288, 13, 22, "×", false, this::onClose);
         if (view == null) {
             if (pending == 0) send(Action.VIEW, "");
             return;
         }
-        if (page != Page.HOME) button(153, 154, 136, "Назад", false, this::back);
+        // Keep confirmation away from the original Leave and Join click targets.
+        if (page != Page.HOME)
+            button(page == Page.CONFIRM ? 10 : 164, 176, 146, "Назад", false, this::back);
         switch (page) {
             case HOME -> {
                 button(
-                        132,
-                        9,
-                        50,
+                        216,
+                        13,
+                        66,
                         "Таймер",
                         false,
                         () -> {
+                            if (preview) return;
                             var connection = minecraft.getConnection();
                             if (connection != null) connection.sendCommand("together timer");
                             onClose();
@@ -268,23 +333,23 @@ final class TeamScreen extends Screen {
                 if (joined()) {
                     boolean full = view.members().size() >= Team.MAX_MEMBERS;
                     button(
-                                            11,
-                                            154,
-                                            136,
+                                            10,
+                                            176,
+                                            146,
                                             full ? "Команда полна" : "Пригласить",
                                             true,
                                             () -> navigate(Page.PLAYERS))
                                     .active =
                             leader() && !full;
-                    button(153, 154, 136, "Управление", false, () -> navigate(Page.MANAGE));
+                    button(164, 176, 146, "Управление", false, () -> navigate(Page.MANAGE));
                 } else {
-                    button(11, 154, 136, "Создать команду", true, () -> navigate(Page.CREATE));
+                    button(10, 176, 146, "Создать команду", true, () -> navigate(Page.CREATE));
                     boolean invited = !view.token().isEmpty();
                     button(
-                                            153,
-                                            154,
-                                            136,
-                                            invited ? "Приглашения (1)" : "Приглашения (0)",
+                                            164,
+                                            176,
+                                            146,
+                                            invited ? "Посмотреть" : "Приглашения",
                                             false,
                                             () -> navigate(Page.INVITATION))
                                     .active =
@@ -296,8 +361,8 @@ final class TeamScreen extends Screen {
                         addRenderableWidget(
                                 new EditBox(
                                         font,
-                                        x + scaled(65),
-                                        y + scaled(79),
+                                        x + scaled(75),
+                                        y + scaled(92),
                                         scaled(170),
                                         scaled(21),
                                         Component.literal("Название команды")));
@@ -305,9 +370,9 @@ final class TeamScreen extends Screen {
                 input.setValue(draft);
                 var submit =
                         button(
-                                11,
-                                154,
-                                136,
+                                10,
+                                176,
+                                146,
                                 page == Page.CREATE ? "Создать" : "Сохранить",
                                 true,
                                 () ->
@@ -323,8 +388,8 @@ final class TeamScreen extends Screen {
                 setInitialFocus(input);
             }
             case INVITATION -> {
-                button(11, 154, 136, "Вступить", true, () -> confirm(Action.ACCEPT));
-                button(82, 108, 136, "Отклонить", false, () -> send(Action.DECLINE, view.token()));
+                button(10, 176, 146, "Вступить", true, () -> confirm(Action.ACCEPT));
+                button(87, 136, 146, "Отклонить", false, () -> send(Action.DECLINE, view.token()));
             }
             case PLAYERS -> {
                 int size = view.candidates().size();
@@ -332,29 +397,29 @@ final class TeamScreen extends Screen {
                 for (int i = offset; i < Math.min(offset + 4, size); i++) {
                     var p = view.candidates().get(i);
                     button(
-                            181,
-                            44 + (i - offset) * 26,
+                            194,
+                            56 + (i - offset) * ROW_STEP,
                             106,
                             "Пригласить",
                             true,
                             () -> send(Action.INVITE, p.id().toString()));
                 }
                 if (size > 4) {
-                    button(11, 154, 61, "<", false, () -> shift(-4)).active = offset > 0;
-                    button(78, 154, 61, ">", false, () -> shift(4)).active = offset + 4 < size;
+                    button(10, 176, 42, "<", false, () -> shift(-4)).active = offset > 0;
+                    button(114, 176, 42, ">", false, () -> shift(4)).active = offset + 4 < size;
                 }
             }
             case MANAGE -> {
                 if (leader()) {
-                    button(11, MANAGE_ROW, 136, "Переименовать", true, () -> navigate(Page.RENAME));
+                    button(18, 131, 130, "Переименовать", true, () -> navigate(Page.RENAME));
                     int row = 0;
                     for (var p : view.members())
                         if (!self(p)) {
                             button(
-                                    153,
+                                    194,
                                     MANAGE_ROW + row++ * ROW_STEP,
-                                    136,
-                                    fit(font, p.name(), 124),
+                                    108,
+                                    fit(font, p.name(), 100),
                                     false,
                                     () -> {
                                         selected = p;
@@ -362,18 +427,24 @@ final class TeamScreen extends Screen {
                                     });
                         }
                 }
-                button(11, 154, 136, "Выйти из команды", false, () -> confirm(Action.LEAVE));
+                button(10, 176, 146, "Выйти из команды", false, () -> confirm(Action.LEAVE));
             }
             case MEMBER -> {
-                button(11, 87, 136, "Передать лидерство", true, () -> confirm(Action.TRANSFER));
-                button(153, 87, 136, "Исключить", false, () -> confirm(Action.KICK));
+                button(18, 131, 138, "Передать лидерство", true, () -> confirm(Action.TRANSFER));
+                button(164, 131, 138, "Исключить", false, () -> confirm(Action.KICK));
             }
             case CONFIRM ->
                     button(
-                            11,
-                            154,
-                            136,
-                            "Подтвердить",
+                            164,
+                            176,
+                            146,
+                            switch (confirmation) {
+                                case LEAVE -> "Выйти из команды";
+                                case KICK -> "Исключить игрока";
+                                case TRANSFER -> "Передать лидерство";
+                                case ACCEPT -> "Вступить в команду";
+                                default -> throw new IllegalStateException();
+                            },
                             true,
                             () ->
                                     send(
@@ -398,7 +469,7 @@ final class TeamScreen extends Screen {
                         y + scaled(top),
                         scaled(w),
                         scaled(22),
-                        Component.literal(label),
+                        Component.literal(fit(font, label, w - 6)),
                         b -> {
                             if (!changing()) press.run();
                         },
@@ -409,13 +480,39 @@ final class TeamScreen extends Screen {
                         g.pose().pushMatrix();
                         g.pose().translate(getX(), getY());
                         g.pose().scale(scale, scale);
-                        boolean gold = active && primary;
+                        boolean danger =
+                                active
+                                        && primary
+                                        && page == Page.CONFIRM
+                                        && confirmation != Action.TRANSFER;
+                        boolean gold = active && primary && !danger;
                         boolean hover = active && isHoveredOrFocused();
-                        int edge = !active ? LINE : hover ? TEXT : gold ? GOLD : 0xff897565;
-                        int amber = hover ? 0xff975415 : 0xff80400e;
+                        int edge =
+                                !active
+                                        ? LINE
+                                        : hover ? TEXT : danger ? RED : gold ? GOLD : 0xff897565;
+                        int amber = hover ? 0xffa3541c : 0xff813e17;
+                        int fill =
+                                danger
+                                        ? (hover ? 0xff963e37 : 0xff712e2b)
+                                        : gold ? amber : 0xff43393a;
                         g.fill(0, 0, w, 22, 0xff141214);
                         g.fill(1, 1, w - 1, 20, edge);
-                        g.fill(2, 2, w - 2, 19, !active ? INSET : gold ? amber : 0xff43393a);
+                        g.fill(2, 2, w - 2, 19, active ? fill : INSET);
+                        if (active) {
+                            g.fill(
+                                    2,
+                                    2,
+                                    w - 2,
+                                    3,
+                                    danger ? 0xffbf5b4e : gold ? 0xffdc8938 : 0xff71605b);
+                            g.fill(
+                                    2,
+                                    17,
+                                    w - 2,
+                                    19,
+                                    danger ? 0xff471d1d : gold ? 0xff532812 : 0xff30282c);
+                        }
                         int labelX = (w - font.width(getMessage())) / 2;
                         g.text(font, getMessage(), labelX, 7, active ? TEXT : 0xffb0a49c, false);
                         g.pose().popMatrix();
@@ -426,13 +523,13 @@ final class TeamScreen extends Screen {
     private String heading() {
         return switch (page) {
             case HOME -> joined() ? view.name() : "Без команды";
-            case CREATE -> "Создание команды";
-            case RENAME -> "Новое название";
-            case INVITATION -> "Приглашение в " + view.inviteTeam();
-            case PLAYERS -> "Пригласить игрока";
+            case CREATE -> "Новая команда";
+            case RENAME -> "Название";
+            case INVITATION -> "Приглашение";
+            case PLAYERS -> "Пригласить";
             case MANAGE -> "Управление";
-            case MEMBER -> selected.name();
-            case CONFIRM -> "Подтверждение";
+            case MEMBER -> "Участник";
+            case CONFIRM -> "Подтвердить";
         };
     }
 
@@ -441,158 +538,159 @@ final class TeamScreen extends Screen {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
-        panel(g, 0, 0, WIDTH, 186);
-        g.fill(3, 3, 297, 38, INSET);
-        g.fill(3, 38, 297, 39, LINE);
-        if (joined()) fox(g, 13, 12);
-        else if (minecraft.player != null)
-            PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 13, 12, 16);
-        g.text(font, fit(font, heading(), 210), 37, 10, GOLD);
-        String subtitle =
-                joined()
-                        ? (page == Page.HOME ? "Ваша команда" : "Команда · " + view.name())
-                        : "Личный прогресс";
-        g.text(font, subtitle, 37, 22, MUTED);
-        if (view != null) drawPage(g);
+        panel(g, 0, 0, WIDTH, HEIGHT);
+        TeamArt.banner(g);
+        if (view != null) {
+            header(g);
+            drawPage(g);
+        }
         String feedback = changing() || (view == null && pending != 0) ? "Загрузка…" : status;
         if (!feedback.isEmpty()) {
             var lines = font.split(Component.literal(feedback), 286);
             for (int i = 0; i < Math.min(2, lines.size()); i++)
-                g.centeredText(font, lines.get(i), 150, 191 + i * 11, changing() ? MUTED : color);
+                g.centeredText(
+                        font,
+                        lines.get(i),
+                        WIDTH / 2,
+                        HEIGHT + 5 + i * 11,
+                        changing() ? MUTED : color);
         }
         g.pose().popMatrix();
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
     private void drawPage(GuiGraphicsExtractor g) {
+        if (page != Page.HOME && page != Page.MANAGE) TeamArt.frame(g, 10, 52, 300, 116, LINE);
         switch (page) {
-            case HOME -> {
-                String online =
-                        joined()
-                                ? view.members().stream().filter(Person::online).count()
-                                        + " из "
-                                        + view.members().size()
-                                        + " в сети"
-                                : "Соло";
-                g.text(font, online, 260 - font.width(online), 16, joined() ? GREEN : TEXT);
-                g.fill(148, 49, 149, 144, LINE);
-                if (filming) progress(g, 42, 44, 0f, AbilityType.GET_INTO_BOAT);
-                else progress(g, progressCount(), threshold(), fraction(), nextAbility());
-                if (joined()) {
-                    g.text(font, "Участники", 160, 49, GOLD);
-                    int row = 0;
-                    for (var p : view.members()) {
-                        int t = 62 + 22 * row++;
-                        face(g, p, 160, t + 2);
-                        g.text(
-                                font,
-                                fit(font, p.name(), 95),
-                                182,
-                                t + 1,
-                                p.online() ? TEXT : MUTED);
-                        String role = p.leader() ? "Лидер" : "Участник";
-                        g.text(
-                                font,
-                                role + (self(p) ? " · вы" : p.online() ? "" : " · офлайн"),
-                                182,
-                                t + 11,
-                                p.leader() ? GOLD : MUTED);
-                        g.fill(281, t + 8, 286, t + 13, p.online() ? GREEN : 0xff887e78);
-                    }
-                } else {
-                    g.text(font, "Приглашения", 160, 49, GOLD);
-                    g.fill(160, 64, 288, 96, INSET);
-                    g.item(letter, 165, 72);
-                    if (view.token().isEmpty()) g.text(font, "Пока нет", 187, 76, MUTED);
-                    else {
-                        g.text(font, view.inviteTeam(), 187, 70, TEXT);
-                        g.text(font, fit(font, "От " + view.inviter(), 98), 187, 82, MUTED);
-                    }
-                    g.text(font, "Играйте вместе,", 160, 108, TEXT);
-                    g.text(font, "делитесь прогрессом", 160, 121, TEXT);
-                    g.text(font, "и открывайте навыки.", 160, 134, TEXT);
-                }
-            }
+            case HOME -> home(g);
             case CREATE, RENAME -> {
-                line(g, 56, "От 1 до 5 латинских букв", TEXT);
+                line(g, 63, "Название команды", GOLD);
+                line(g, 77, "От 1 до 5 латинских букв", MUTED);
+                TeamArt.frame(g, 71, 88, 178, 30, 0xffbc864c);
+                boolean invalid = !draft.isEmpty() && !draft.matches("[a-zA-Z]{1,5}");
                 line(
                         g,
-                        117,
+                        128,
+                        invalid
+                                ? "Используйте только буквы A–Z"
+                                : page == Page.CREATE
+                                        ? "Ваши достижения сохранятся"
+                                        : "Прогресс команды сохранится",
+                        invalid ? RED : GREEN);
+                line(
+                        g,
+                        145,
                         page == Page.CREATE
-                                ? "Ваши достижения сохранятся"
-                                : "Прогресс команды сохранится",
+                                ? "В команде до " + Team.MAX_MEMBERS + " игроков"
+                                : "Сейчас · " + view.name(),
                         MUTED);
             }
             case INVITATION -> {
-                line(g, 57, "Вас приглашает " + view.inviter(), GOLD);
-                line(g, 78, "Ваш прогресс заменится командным.", TEXT);
+                TeamArt.letter(g, 150, 62, true);
+                line(g, 84, "Команда " + view.inviteTeam(), GOLD);
+                line(g, 99, "Вас приглашает " + view.inviter(), TEXT);
+                line(g, 117, "Ваш прогресс заменится командным.", RED);
             }
-            case PLAYERS -> {
-                if (view.candidates().isEmpty())
-                    line(g, 90, pending == 0 ? "Нет доступных игроков" : "Загрузка…", MUTED);
-                for (int i = offset; i < Math.min(offset + 4, view.candidates().size()); i++) {
-                    var p = view.candidates().get(i);
-                    int t = 47 + (i - offset) * 26;
-                    face(g, p, 15, t);
-                    g.text(font, fit(font, p.name(), 138), 37, t + 4, TEXT);
-                }
+            case PLAYERS -> players(g);
+            case MANAGE -> manage(g);
+            case MEMBER -> {
+                TeamArt.frame(g, 146, 61, 28, 28, 0xffbc864c);
+                face(g, selected, 152, 67);
+                line(g, 95, selected.name(), GOLD);
+                line(
+                        g,
+                        110,
+                        selected.online() ? "В сети" : "Не в сети",
+                        selected.online() ? GREEN : MUTED);
             }
-            case MANAGE -> {
-                if (leader()) {
-                    g.fill(149, 46, 150, 146, LINE);
-                    g.centeredText(font, "Команда", 79, 46, GOLD);
-                    g.centeredText(font, "Участники", 221, 46, GOLD);
-                    g.centeredText(font, "Вы лидер команды", 79, 59, MUTED);
-                    g.centeredText(
-                            font,
-                            view.members().size() == 1 ? "Только вы" : "Выберите игрока",
-                            221,
-                            59,
-                            MUTED);
-                } else line(g, 87, "Составом управляет лидер команды", MUTED);
-            }
-            case MEMBER -> line(g, 59, selected.online() ? "В сети" : "Не в сети", MUTED);
-            case CONFIRM -> {
+            case CONFIRM -> confirmation(g);
+        }
+    }
+
+    private void players(GuiGraphicsExtractor g) {
+        var candidates = view.candidates();
+        if (candidates.isEmpty()) {
+            line(g, 105, pending == 0 ? "Нет доступных игроков" : "Загрузка…", MUTED);
+            return;
+        }
+        for (int i = offset; i < Math.min(offset + 4, candidates.size()); i++) {
+            var p = candidates.get(i);
+            int top = 56 + (i - offset) * ROW_STEP;
+            g.fill(16, top, 304, top + 22, INSET);
+            face(g, p, 20, top + 3);
+            g.text(font, fit(font, p.name(), 142), 43, top + 7, TEXT, false);
+        }
+        if (candidates.size() > 4)
+            g.centeredText(
+                    font, (offset / 4 + 1) + " / " + ((candidates.size() + 3) / 4), 83, 183, MUTED);
+    }
+
+    private void manage(GuiGraphicsExtractor g) {
+        TeamArt.frame(g, 10, 52, 146, 116, LINE);
+        TeamArt.frame(g, 164, 52, 146, 116, LINE);
+        g.centeredText(font, view.name(), 83, 63, GOLD);
+        TeamArt.frame(g, 69, 79, 28, 28, 0xffbc864c);
+        fox(g, 75, 85);
+        g.centeredText(font, leader() ? "Вы лидер команды" : "Вы участник", 83, 114, TEXT);
+        if (!leader()) {
+            g.centeredText(font, "Состав меняет лидер", 83, 137, MUTED);
+            roster(g);
+            return;
+        }
+        g.text(font, "Участники", 173, 63, GOLD, false);
+        if (view.members().size() == 1) {
+            g.centeredText(font, "Пока только вы", 237, 105, TEXT);
+            return;
+        }
+        int row = 0;
+        for (var p : view.members()) {
+            if (self(p)) continue;
+            int top = MANAGE_ROW + row++ * ROW_STEP;
+            face(g, p, 172, top + 3);
+            g.fill(184, top + 15, 189, top + 20, p.online() ? GREEN : 0xff948986);
+        }
+    }
+
+    private void confirmation(GuiGraphicsExtractor g) {
+        String title =
                 switch (confirmation) {
-                    case ACCEPT -> {
-                        line(g, 63, "Вступить в " + view.inviteTeam() + "?", GOLD);
-                        line(g, 88, "Командные достижения заменят ваши.", RED);
-                    }
-                    case TRANSFER -> {
-                        line(g, 63, "Передать лидерство " + selected.name() + "?", GOLD);
-                        line(g, 88, "Вы станете обычным участником.", TEXT);
-                    }
-                    case LEAVE, KICK -> {
-                        boolean leave = confirmation == Action.LEAVE;
-                        line(
-                                g,
-                                54,
-                                leave ? "Выйти из команды?" : "Исключить " + selected.name() + "?",
-                                GOLD);
-                        line(
-                                g,
-                                77,
-                                leave ? "Ваш прогресс сбросится." : "Прогресс игрока сбросится.",
-                                RED);
-                        line(g, 94, "После выхода час нельзя вступать в команды", TEXT);
-                        line(g, 106, "или создавать свою.", TEXT);
-                        if (leave && leader())
-                            line(
-                                    g,
-                                    128,
-                                    view.members().size() == 1
-                                            ? "Пустая команда будет распущена."
-                                            : "Лидерство перейдёт старшему участнику.",
-                                    MUTED);
-                    }
+                    case ACCEPT -> "Вступить в " + view.inviteTeam() + "?";
+                    case TRANSFER -> "Передать лидерство " + selected.name() + "?";
+                    case LEAVE -> "Выйти из команды?";
+                    case KICK -> "Исключить " + selected.name() + "?";
                     default -> throw new IllegalStateException();
-                }
+                };
+        line(g, 65, title, GOLD);
+        g.fill(23, 83, 297, 105, INSET);
+        switch (confirmation) {
+            case ACCEPT -> {
+                line(g, 90, "Командные достижения заменят ваши.", RED);
+                line(g, 122, "Приглашение от " + view.inviter(), MUTED);
             }
+            case TRANSFER -> {
+                line(g, 90, "Вы станете обычным участником.", TEXT);
+                line(g, 122, "Новый лидер · " + selected.name(), MUTED);
+            }
+            case LEAVE, KICK -> {
+                boolean leave = confirmation == Action.LEAVE;
+                line(g, 90, leave ? "Ваш прогресс сбросится." : "Прогресс игрока сбросится.", RED);
+                line(g, 113, "После выхода час нельзя вступать в команды", TEXT);
+                line(g, 125, "или создавать свою.", TEXT);
+                if (leave && leader())
+                    line(
+                            g,
+                            146,
+                            view.members().size() == 1
+                                    ? "Пустая команда будет распущена."
+                                    : "Лидерство перейдёт старшему участнику.",
+                            MUTED);
+            }
+            default -> throw new IllegalStateException();
         }
     }
 
     private void line(GuiGraphicsExtractor g, int top, String text, int tint) {
-        g.centeredText(font, fit(font, text, 280), 150, top, tint);
+        g.centeredText(font, fit(font, text, 280), WIDTH / 2, top, tint);
     }
 
     private void face(GuiGraphicsExtractor g, Person p, int left, int top) {
@@ -602,28 +700,108 @@ final class TeamScreen extends Screen {
                 g, info == null ? DefaultPlayerSkin.get(p.id()) : info.getSkin(), left, top, 16);
     }
 
+    private void header(GuiGraphicsExtractor g) {
+        TeamArt.frame(g, 12, 10, 28, 28, 0xffbc864c);
+        if (joined()) fox(g, 18, 16);
+        else if (minecraft.player != null)
+            PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 18, 16, 16);
+        g.text(font, heading(), 48, 13, GOLD, false);
+        if (page != Page.HOME) {
+            String subtitle = joined() ? "Команда · " + view.name() : "Без команды";
+            g.text(font, subtitle, 48, 26, MUTED, false);
+            return;
+        }
+        String subtitle =
+                joined()
+                        ? view.members().stream().filter(Person::online).count()
+                                + " из "
+                                + view.members().size()
+                                + " в сети"
+                        : "Одиночная игра";
+        g.text(font, subtitle, 48, 26, joined() ? GREEN : MUTED, false);
+    }
+
+    private void home(GuiGraphicsExtractor g) {
+        TeamArt.frame(g, 10, 52, 146, 116, LINE);
+        TeamArt.frame(g, 164, 52, 146, 116, LINE);
+        if (preview) progress(g, 42, 44, .68f, AbilityType.GET_INTO_BOAT);
+        else progress(g, progressCount(), threshold(), fraction(), nextAbility());
+        if (joined()) roster(g);
+        else invitations(g);
+    }
+
+    private void roster(GuiGraphicsExtractor g) {
+        g.text(font, "Участники", 172, 60, GOLD, false);
+        String size = view.members().size() + " / " + Team.MAX_MEMBERS;
+        g.text(font, size, 302 - font.width(size), 60, MUTED, false);
+        for (int i = 0; i < Team.MAX_MEMBERS; i++) {
+            int t = 73 + i * 23;
+            if (i >= view.members().size()) {
+                g.fill(169, t, 305, t + 21, INSET);
+                g.fill(181, t + 7, 183, t + 14, 0xff907f76);
+                g.fill(178, t + 10, 186, t + 12, 0xff907f76);
+                g.text(font, "Свободное место", 195, t + 7, 0xffad9e98, false);
+                continue;
+            }
+            var p = view.members().get(i);
+            g.fill(169, t, 305, t + 21, self(p) ? 0xff443532 : 0xff342d30);
+            g.fill(169, t, 171, t + 21, p.leader() ? GOLD : LINE);
+            face(g, p, 174, t + 2);
+            g.text(font, fit(font, p.name(), 100), 195, t + 2, p.online() ? TEXT : MUTED, false);
+            String role = p.leader() ? "Лидер" : "Участник";
+            g.text(
+                    font,
+                    role + (self(p) ? " · вы" : p.online() ? "" : " · офлайн"),
+                    195,
+                    t + 12,
+                    p.leader() ? GOLD : MUTED,
+                    false);
+            g.fill(296, t + 8, 301, t + 13, p.online() ? GREEN : 0xff948986);
+        }
+    }
+
+    private void invitations(GuiGraphicsExtractor g) {
+        boolean invited = !view.token().isEmpty();
+        g.text(font, "Приглашения", 172, 60, GOLD, false);
+        g.fill(170, 74, 304, 114, INSET);
+        TeamArt.letter(g, 177, 87, invited);
+        if (invited) {
+            g.text(font, view.inviteTeam(), 204, 84, TEXT, false);
+            g.text(font, fit(font, "От " + view.inviter(), 96), 204, 97, MUTED, false);
+        } else g.text(font, "Пока пусто", 204, 90, MUTED, false);
+        g.centeredText(font, "До " + Team.MAX_MEMBERS + " игроков", 237, 124, TEXT);
+        g.centeredText(font, "Достижения и навыки", 237, 139, MUTED);
+        g.centeredText(font, "общие для команды", 237, 150, MUTED);
+    }
+
     private void progress(
             GuiGraphicsExtractor g, int score, int next, float progress, AbilityType target) {
-        g.text(font, joined() ? "Общий прогресс" : "Мой прогресс", 13, 49, GOLD);
-        g.item(star, 13, 65);
-        g.text(font, score < 0 ? "…" : "Достижения · " + score, 34, 69, TEXT);
-        g.fill(13, 87, 136, 93, 0xff594b40);
-        int right = 13 + Math.round(123 * progress);
-        g.fill(13, 87, right, 93, GOLD);
-        g.fill(13, 87, right, 88, 0xffffd991);
-        g.text(font, "Следующая цель", 13, 105, MUTED);
-        g.fill(13, 118, 136, 145, INSET);
+        g.text(font, joined() ? "Общий прогресс" : "Мой прогресс", 18, 60, GOLD, false);
+        g.item(star, 18, 76);
+        g.pose().pushMatrix();
+        g.pose().translate(39, 77);
+        g.pose().scale(1.5f, 1.5f);
+        String value = score < 0 ? "…" : Integer.toString(score);
+        g.text(font, value, 0, 0, TEXT, false);
+        g.pose().popMatrix();
+        g.text(font, "Достижения", 44 + Math.round(font.width(value) * 1.5f), 81, MUTED, false);
+        float elapsed = Math.clamp((System.nanoTime() - opened) / 450000000f, 0f, 1f);
+        float ease = 1 - (1 - elapsed) * (1 - elapsed) * (1 - elapsed);
+        TeamArt.meter(g, 18, 96, 130, 8, score < 0 ? 0 : progress * ease, 8, GOLD);
+        g.text(font, "Следующая цель", 18, 112, MUTED, false);
+        g.fill(16, 126, 150, 162, INSET);
         if (target == null) {
-            g.text(font, score < 0 ? "Загрузка…" : "Все цели пройдены", 18, 127, TEXT);
-        } else {
-            if (iconFor != target) {
-                iconFor = target;
-                var icon = target.getIcon();
-                goalIcon = icon == null ? star : new ItemStack(icon);
-            }
-            g.item(goalIcon, 18, 123);
-            g.text(font, fit(font, target.getTitle().getString(), 94), 40, 122, TEXT);
-            g.text(font, "Ещё " + (next - score) + " до " + next, 40, 133, GOLD);
+            g.centeredText(font, score < 0 ? "Загрузка…" : "Все цели пройдены", 83, 140, TEXT);
+            return;
         }
+        if (iconFor != target) {
+            iconFor = target;
+            var icon = target.getIcon();
+            goalIcon = icon == null ? star : new ItemStack(icon);
+        }
+        TeamArt.frame(g, 20, 132, 24, 24, 0xff856040);
+        g.item(goalIcon, 24, 136);
+        g.text(font, fit(font, target.getTitle().getString(), 96), 49, 134, TEXT, false);
+        g.text(font, "Ещё " + (next - score) + " до " + next, 49, 147, GOLD, false);
     }
 }

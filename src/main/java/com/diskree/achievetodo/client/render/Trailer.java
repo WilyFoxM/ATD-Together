@@ -31,8 +31,7 @@ public final class Trailer {
     private final Scene solo;
     private final long started = System.nanoTime();
     private TeamScreen menu;
-    private final Notice invitation =
-            new Notice("Ember", "Команда Foxes", "Вас пригласили", ItemStack.EMPTY);
+    private final Notice invitation = Notice.invitation("Ember", "Foxes");
     private final Notice[] stack = {
         new Notice("Rowan", "Команда Foxes", "Rowan в игре", ItemStack.EMPTY),
         new Notice("Ember", "Ember · +1 ◆", "Время копать!", new ItemStack(Items.WOODEN_PICKAXE)),
@@ -122,7 +121,7 @@ public final class Trailer {
         pose.pushMatrix();
         pose.translate(
                 g.guiWidth() - Math.round(168 * ease(Math.min(age, 4200 - age), 360)),
-                8 + Math.round(34 * rows));
+                TOP_MARGIN + Math.round(34 * rows));
         n.extractRenderState(g, font, age);
         pose.popMatrix();
     }
@@ -130,26 +129,21 @@ public final class Trailer {
     private static void progress(GuiGraphicsExtractor g, Font font, long age) {
         var pose = g.pose();
         pose.pushMatrix();
-        pose.translate(8, Math.round(-36 + 44 * ease(Math.min(age, 6000 - age), 400)));
-        panel(g, 0, 0, 150, 36);
-        fox(g, 6, 10);
-        g.text(font, "Foxes", 27, 5, GOLD);
+        pose.translate(
+                8, Math.round(-36 + (36 + TOP_MARGIN) * ease(Math.min(age, 6000 - age), 400)));
         boolean earned = age >= 1800;
-        String score = earned ? "43 ◆" : "42 ◆";
-        g.text(font, score, 144 - font.width(score), 5, GOLD);
-        g.fill(27, 16, 144, 19, 0xff594b40);
-        g.fill(27, 16, 27 + Math.round(59 * ease(age - 1800, 650)), 19, GOLD);
-        g.text(font, earned ? "До лодки · ещё 1" : "До лодки · ещё 2", 27, 23, MUTED);
+        progressCard(
+                g,
+                font,
+                "Foxes",
+                earned ? "43 ◆" : "42 ◆",
+                .5f * ease(age - 1800, 650),
+                "До лодки",
+                earned ? " · ещё 1" : " · ещё 2");
         pose.popMatrix();
         if (earned && age < 4900) {
-            String line = "Ember · Горячая штучка";
-            String plus = "+1 ◆";
-            int width = font.width(line) + font.width(plus) + 26;
-            int x = (g.guiWidth() - width) / 2;
             int y = g.guiHeight() - Math.round(70 * ease(Math.min(age - 1800, 4900 - age), 380));
-            panel(g, x, y, width, 22);
-            g.text(font, line, x + 8, y + 7, TEXT);
-            g.text(font, plus, x + width - 8 - font.width(plus), y + 7, GOLD);
+            reward(g, font, "Ember · Горячая штучка", 1, y);
         }
     }
 }

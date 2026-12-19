@@ -143,6 +143,7 @@
     "client.AdvancementTabMixin",
     "client.AdvancementToastMixin",
     "client.BossOverlayAccessor",
+    "client.EventRibbonMixin",
     "client.TrailerHudMixin",
     "client.ToastInstanceMixin",
     "client.ToastManagerMixin",

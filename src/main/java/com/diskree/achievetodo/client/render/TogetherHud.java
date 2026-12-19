@@ -33,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public final class TogetherHud {
+    public static final int TOP_MARGIN = 8;
     static final int GOLD = 0xfff9b555, TEXT = 0xffffefdc, MUTED = 0xffd7c6b7;
     private static int toastGeneration;
     private static final ToastStack.Timing timing = new ToastStack.Timing();
@@ -87,6 +88,7 @@ public final class TogetherHud {
                         dispatcher.register(
                                 literal("atdhud")
                                         .then(Trailer.command())
+                                        .then(literal("menu").executes(c -> TeamScreen.preview()))
                                         .then(
                                                 literal("demo")
                                                         .executes(
@@ -187,8 +189,7 @@ public final class TogetherHud {
             String heading = "Команда " + msg.team();
             switch (msg.kind()) {
                 case "milestone" -> celebrate(msg.total());
-                case "invite" ->
-                        social(name, "Приглашение в " + msg.team(), "Откройте меню команды");
+                case "invite" -> invite(name, msg.team());
                 case "join" -> social(name, heading, name + " в команде");
                 case "leave" -> social(name, "Выход из " + msg.team(), name);
                 case "kick" -> social(name, "Исключение из " + msg.team(), name);
@@ -290,6 +291,10 @@ public final class TogetherHud {
         play(SoundEvents.AMETHYST_BLOCK_CHIME, .85f);
     }
 
+    private static void invite(String name, String teamName) {
+        Minecraft.getInstance().gui.toastManager().addToast(Notice.invitation(name, teamName));
+    }
+
     private static void social(String name, String heading, String line) {
         addNotice(name, heading, line, ItemStack.EMPTY);
     }
@@ -302,10 +307,27 @@ public final class TogetherHud {
         private final int generation = toastGeneration;
         private final String actor, heading, line;
         private final ItemStack icon;
+        private final boolean invitation;
+
+        static Notice invitation(String actor, String teamName) {
+            return new Notice(
+                    actor,
+                    "Приглашение в " + teamName,
+                    "Откройте меню команды",
+                    ItemStack.EMPTY,
+                    true);
+        }
+
         private long duration;
         private Visibility visibility = Visibility.SHOW;
 
         Notice(String actor, String heading, String line, ItemStack icon) {
+            this(actor, heading, line, icon, false);
+        }
+
+        private Notice(
+                String actor, String heading, String line, ItemStack icon, boolean invitation) {
+            this.invitation = invitation;
             this.actor = actor;
             this.heading = heading;
             this.line = line;
@@ -334,21 +356,22 @@ public final class TogetherHud {
         @Override
         public void extractRenderState(GuiGraphicsExtractor g, Font font, long elapsed) {
             if (generation != toastGeneration) return;
+            int accent = invitation ? GOLD : icon.isEmpty() ? 0xffd0b4fa : 0xff9edb8a;
             panel(g, 0, 0, width(), height() - 2);
-            g.fill(1, 2, 3, 28, GOLD);
-            g.text(font, fit(font, heading, 126), 27, 5, GOLD);
-            g.text(font, fit(font, line, 126), 27, 17, TEXT);
-            if (!icon.isEmpty()) {
-                g.item(icon, 7, 7);
-            } else {
+            TeamArt.frame(g, 4, 3, 25, 25, accent);
+            g.text(font, fit(font, heading, width() - 38), 33, 5, accent, false);
+            g.text(font, fit(font, line, width() - 38), 33, 17, TEXT, false);
+            if (invitation) TeamArt.letter(g, 6, 8, true);
+            else if (!icon.isEmpty()) g.item(icon, 8, 7);
+            else {
                 var connection = Minecraft.getInstance().getConnection();
                 var info =
                         connection == null || actor.isEmpty()
                                 ? null
                                 : connection.getPlayerInfo(actor);
                 if (info != null)
-                    PlayerFaceExtractor.extractRenderState(g, info.getSkin(), 7, 7, 16);
-                else fox(g, 7, 7);
+                    PlayerFaceExtractor.extractRenderState(g, info.getSkin(), 8, 7, 16);
+                else fox(g, 8, 7);
             }
         }
     }
@@ -356,15 +379,18 @@ public final class TogetherHud {
     private static int bossClearance(Minecraft client, int width, float panelWidth) {
         if (width >= 2 * (panelWidth + 132)) return 0;
         var overlay = (BossOverlayAccessor) client.gui.hud.getBossOverlay();
-        int bars = overlay.together$events().size();
-        return bars == 0 ? 0 : 6 + 19 * Math.min(4, bars);
+        int bars = Math.max(demoAt != 0 ? 1 : 0, overlay.together$events().size());
+        // Vanilla stops adding rows at one third of the screen.
+        int maxRows =
+                Math.max(1, Math.ceilDiv(client.getWindow().getGuiScaledHeight() / 3 - 12, 19));
+        return bars == 0 ? 0 : TOP_MARGIN + 6 + 19 * Math.min(maxRows, bars);
     }
 
     public static int toastTop(int width) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.screen() != null) return 0;
+        if (mc.player == null || mc.gui.screen() != null) return TOP_MARGIN;
         boolean effects = !mc.player.getActiveEffects().isEmpty();
-        int top = Math.max(effects ? 56 : 4, bossClearance(mc, width, 160));
+        int top = Math.max(effects ? 56 : TOP_MARGIN, bossClearance(mc, width, 160));
         if ((visible && count >= 0 || demoAt != 0) && !mc.getDebugOverlay().showDebugScreen()) {
             float zoom = Math.min(scale / 100f, (width - 16) / 150f);
             if (right || width < 172 + 150 * zoom)
@@ -372,7 +398,7 @@ public final class TogetherHud {
                         Math.max(
                                 top,
                                 Math.max(
-                                                right && effects ? 60 : 8,
+                                                right && effects ? 60 : TOP_MARGIN,
                                                 bossClearance(mc, width, 150 * zoom))
                                         + Math.round(38 * zoom)
                                         + 4);
@@ -396,7 +422,7 @@ public final class TogetherHud {
             }
             case 4 -> social("FoxBeta", "Команда Foxes", "FoxBeta в команде");
             case 5 -> unlock(AbilityType.SPRINT, 1);
-            case 6 -> social("FoxBeta", "Приглашение в Foxes", "Откройте меню команды");
+            case 6 -> invite("FoxBeta", "Foxes");
             default -> {
                 demoAt = 0;
                 clearEvents();
@@ -417,18 +443,23 @@ public final class TogetherHud {
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight();
         String label = demo ? "Foxes" : team.isEmpty() ? "Соло" : team;
+        if (demo
+                && ((BossOverlayAccessor) mc.gui.hud.getBossOverlay())
+                        .together$events()
+                        .isEmpty()) {
+            EventRibbon.demo(g, font, time - demoAt);
+        }
         boolean showMilestone = milestoneAt != 0 && time - milestoneAt < 3300;
         if (visible || demo) {
             float zoom = Math.min(scale / 100f, (w - 16) / 150f);
             boolean effects = !mc.player.getActiveEffects().isEmpty();
             int x = right ? Math.round(w - 8 - 150 * zoom) : 8;
-            int y = Math.max(right && effects ? 60 : 8, bossClearance(mc, w, 150 * zoom));
+            int y = Math.max(right && effects ? 60 : TOP_MARGIN, bossClearance(mc, w, 150 * zoom));
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x, y);
             pose.scale(zoom, zoom);
-            panel(g, 0, 0, 150, 36);
-            fox(g, 6, 10);
+
             String score =
                     (demo
                                     ? switch (demoStep) {
@@ -439,8 +470,6 @@ public final class TogetherHud {
                                     }
                                     : count)
                             + " ◆";
-            g.text(font, demo ? "Foxes · демо" : label, 27, 5, GOLD);
-            g.text(font, score, 144 - font.width(score), 5, GOLD);
             float target =
                     demo
                             ? switch (demoStep) {
@@ -451,8 +480,6 @@ public final class TogetherHud {
                             : fraction();
             fill += (target - fill) * Math.clamp((time - lastFrame) / 145f, 0f, 1f);
             lastFrame = time;
-            g.fill(27, 16, 144, 19, 0xff594b40);
-            g.fill(27, 16, 27 + Math.round(117 * fill), 19, GOLD);
             String hint =
                     demo
                             ? switch (demoStep) {
@@ -463,34 +490,70 @@ public final class TogetherHud {
                             }
                             : goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
             String left = demo || goal == null ? "" : " · ещё " + (next - count);
-            g.text(font, fit(font, hint, 117 - font.width(left)) + left, 27, 23, MUTED);
+            progressCard(g, font, demo ? "Foxes · демо" : label, score, fill, hint, left);
             pose.popMatrix();
         }
         if (awardAt != 0 && time - awardAt < 3100) {
             String who = actor.isEmpty() ? label : actor;
             String earned = batch == 1 ? title.getString() : "Серия достижений";
-            String plus = " +" + batch + " ◆";
-            String line = fit(font, who + " · " + earned, w - 34 - font.width(plus));
-            int width = font.width(line) + font.width(plus) + 16;
-            int x = (w - width) / 2, y = h - 88 + slide(time - awardAt, 3100);
-            panel(g, x, y, width, 21);
-            g.text(font, line, x + 8, y + 7, TEXT);
-            g.text(font, plus, x + width - 8 - font.width(plus), y + 7, GOLD);
+            reward(g, font, who + " · " + earned, batch, h - 88 + slide(time - awardAt, 3100));
         }
         if (showMilestone) drawMilestone(g, font, label, milestone, time - milestoneAt);
+    }
+
+    static void progressCard(
+            GuiGraphicsExtractor g,
+            Font font,
+            String label,
+            String score,
+            float value,
+            String hint,
+            String suffix) {
+        panel(g, 0, 0, 150, 36);
+        TeamArt.frame(g, 4, 6, 24, 25, 0xffbc864c);
+        fox(g, 8, 10);
+        int scoreX = 144 - font.width(score);
+        g.text(font, fit(font, label, scoreX - 35), 31, 5, GOLD, false);
+        g.text(font, score, scoreX, 5, TEXT, false);
+        TeamArt.meter(g, 31, 15, 113, 6, value, 8, GOLD);
+        g.text(font, fit(font, hint, 113 - font.width(suffix)) + suffix, 31, 23, MUTED, false);
+    }
+
+    static void reward(GuiGraphicsExtractor g, Font font, String message, int amount, int y) {
+        String plus = "+" + amount + " ◆";
+        int badge = font.width(plus) + 12;
+        String line = fit(font, message, g.guiWidth() - badge - 42);
+        int width = font.width(line) + badge + 23;
+        int x = (g.guiWidth() - width) / 2;
+        panel(g, x, y, width, 21);
+        TeamArt.diamond(g, x + 8, y + 10, GOLD);
+        g.text(font, line, x + 15, y + 7, TEXT, false);
+        int left = x + width - badge - 3;
+        g.fill(left, y + 3, x + width - 3, y + 18, 0xff493322);
+        g.text(font, plus, left + 6, y + 7, GOLD, false);
     }
 
     static void drawMilestone(
             GuiGraphicsExtractor g, Font font, String label, int milestone, long age) {
         int w = g.guiWidth();
         int y = g.guiHeight() / 2 - 20 + slide(age, 3300);
-        g.centeredText(font, "✦  " + label + "  ✦", w / 2, y - 14, TEXT);
+        TeamArt.frame(g, w / 2 - 101, y - 21, 202, 48, 0xffbc864c);
+        int gap = font.width(label) / 2 + 9;
+        for (int side = -1; side <= 1; side += 2) {
+            int anchor = w / 2 + side * gap;
+            int tip = w / 2 + side * 86;
+            g.fill(Math.min(anchor, tip), y - 10, Math.max(anchor, tip), y - 9, 0xff95623f);
+            TeamArt.diamond(g, anchor, y - 10, GOLD);
+        }
+        g.centeredText(font, label, w / 2, y - 14, TEXT);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(w / 2f, y);
         float factor = 1.8f + .18f * (float) Math.sin(Math.PI * Math.min(1, age / 340f));
+        String caption = milestone + " достижений";
+        factor = Math.min(factor, 184f / font.width(caption));
         pose.scale(factor, factor);
-        g.centeredText(font, milestone + " достижений", 0, 0, GOLD);
+        g.centeredText(font, caption, 0, 0, GOLD);
         pose.popMatrix();
         for (int i = 0; i < 18; i++) {
             double angle = i * Math.PI / 9;
