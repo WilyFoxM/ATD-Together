@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.server.ServerAdvancementManager;
 
 /**
  * A team and its shared advancement progress. The team's progress is the source of truth; members'
@@ -23,14 +24,74 @@ public final class Team {
             List<UUID> members,
             Map<String, Set<String>> progress,
             int milestone,
-            String crest) {}
+            String crest,
+            Map<String, UUID> authors) {}
 
     private Map<String, Set<String>> savedProgress;
+    private final Map<String, UUID> authors = new HashMap<>();
+    private Map<String, UUID> savedAuthors;
+
+    void restoreAuthors(Map<String, UUID> data) {
+        if (data != null)
+            data.forEach(
+                    (key, author) -> {
+                        if (author != null && progress.containsKey(key)) authors.put(key, author);
+                    });
+    }
+
+    void credit(String key, UUID player) {
+        authors.put(key, player);
+        savedAuthors = null;
+        cachedScore = null;
+    }
+
+    void removeCredit(String key) {
+        if (authors.remove(key) != null) savedAuthors = null;
+        cachedScore = null;
+    }
+
+    // One tally per progress change, shared by every member refresh and menu poll.
+    record Score(int total, Map<UUID, Integer> members, int former, int unknown) {
+        int count(UUID member) {
+            return members.getOrDefault(member, 0);
+        }
+    }
+
+    private Score cachedScore;
+    private ServerAdvancementManager scoredAgainst;
+
+    Score score(ServerAdvancementManager advancements) {
+        if (cachedScore != null && scoredAgainst == advancements) return cachedScore;
+        int total = 0, former = 0, unknown = 0;
+        var counts = new HashMap<UUID, Integer>();
+        for (String key : progress.keySet()) {
+            var holder = advancements.get(net.minecraft.resources.Identifier.parse(key));
+            if (holder == null
+                    || !AdvancementSync.isSynced(holder)
+                    || !AdvancementSync.isDone(this, holder)) continue;
+            total++;
+            UUID author = authors.get(key);
+            if (author == null) unknown++;
+            else if (!isMember(author)) former++;
+            else counts.merge(author, 1, Integer::sum);
+        }
+        scoredAgainst = advancements;
+        cachedScore = new Score(total, Map.copyOf(counts), former, unknown);
+        return cachedScore;
+    }
 
     Data snapshot() {
+        if (savedAuthors == null) savedAuthors = Map.copyOf(authors);
         if (savedProgress == null) savedProgress = Map.copyOf(progress);
         return new Data(
-                id, name, leader, List.copyOf(members), savedProgress, milestone, crest.encode());
+                id,
+                name,
+                leader,
+                List.copyOf(members),
+                savedProgress,
+                milestone,
+                crest.encode(),
+                savedAuthors);
     }
 
     // A team may lose criteria and cross the same threshold again, even after a restart.
@@ -116,12 +177,14 @@ public final class Team {
     }
 
     void addMember(UUID player) {
+        cachedScore = null;
         if (!members.contains(player)) {
             members.add(player);
         }
     }
 
     void removeMember(UUID player) {
+        cachedScore = null;
         members.remove(player);
         if (player.equals(leader) && !members.isEmpty()) {
             leader = members.getFirst();
@@ -141,6 +204,7 @@ public final class Team {
         var next = new LinkedHashSet<>(previous);
         next.add(criterion);
         progress.put(advancement, Set.copyOf(next));
+        cachedScore = null;
         savedProgress = null;
         return true;
     }
@@ -153,6 +217,7 @@ public final class Team {
         if (criteria == null || !criteria.contains(criterion)) {
             return false;
         }
+        cachedScore = null;
         savedProgress = null;
         if (criteria.size() == 1) {
             progress.remove(advancement);
@@ -169,7 +234,10 @@ public final class Team {
     }
 
     void replaceProgress(Map<String, Set<String>> newProgress) {
+        cachedScore = null;
         savedProgress = null;
+        authors.clear();
+        savedAuthors = null;
         progress.clear();
         newProgress.forEach(
                 (adv, criteria) -> {

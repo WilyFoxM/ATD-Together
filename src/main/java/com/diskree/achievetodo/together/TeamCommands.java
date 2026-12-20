@@ -313,6 +313,7 @@ final class TeamCommands {
             if (team.name().equals(name))
                 return TeamService.Result.fail("У команды уже это название.");
             team.rename(name);
+            Together.publishBadge(server, team);
             Together.notifyMembers(server, team, "rename", name);
             teams().standings
                     .update(team.id(), name, false, AdvancementSync.completedCount(server, team));

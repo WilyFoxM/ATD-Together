@@ -1,5 +1,14 @@
 package com.diskree.achievetodo.together;
 
+import com.diskree.achievetodo.BuildConfig;
+import com.diskree.achievetodo.ability.generation.AbilityAdvancementsGenerator;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
@@ -9,14 +18,6 @@ import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-
 /**
  * Shares advancement progress inside a team at the criterion level.
  *
@@ -25,193 +26,210 @@ import java.util.UUID;
  * Offline teammates are brought in line when they join ({@link #mirror}).
  */
 public final class AdvancementSync {
-	private static int silentDepth;
+    private static int silentDepth;
 
-	private AdvancementSync() {
-	}
+    private AdvancementSync() {}
 
-	/** True while we are granting or revoking on behalf of the team. */
-	public static boolean isSilent() {
-		return silentDepth > 0;
-	}
+    /** True while we are granting or revoking on behalf of the team. */
+    public static boolean isSilent() {
+        return silentDepth > 0;
+    }
 
-	public static boolean allowReward(ServerPlayer player, AdvancementHolder holder) {
-		if (isSilent()) return false;
-		if (!isSynced(holder)) return true;
-		TeamStore store = Together.teams();
-		Team team = store.teamOf(player.getUUID());
-		if (team != null && isDone(team, holder)) return false;
-		return store.claim(player.getUUID(), holder.id().toString());
-	}
+    public static boolean allowAnnouncement(AdvancementHolder holder) {
+        if (isSilent() || isSynced(holder)) return false;
+        Identifier id = holder.id();
+        return !id.getNamespace().equals(BuildConfig.MOD_ID)
+                || !id.getPath().startsWith(AbilityAdvancementsGenerator.ABILITY_PATH_PREFIX);
+    }
 
-	private static void silently(Runnable action) {
-		silentDepth++;
-		try {
-			action.run();
-		} finally {
-			silentDepth--;
-		}
-	}
+    public static boolean allowReward(ServerPlayer player, AdvancementHolder holder) {
+        if (isSilent()) return false;
+        if (!isSynced(holder)) return true;
+        TeamStore store = Together.teams();
+        Team team = store.teamOf(player.getUUID());
+        if (team != null && isDone(team, holder)) return false;
+        return store.claim(player.getUUID(), holder.id().toString());
+    }
 
-	/**
-	 * Which advancements are shared: visible ones (with a display) that have criteria.
-	 * Not shared: recipe unlocks (no display), BlazeandCave's technical triggers, our own ability entries.
-	 */
-	public static boolean isSynced(AdvancementHolder holder) {
-		Advancement advancement = holder.value();
-		if (advancement.display().isEmpty() || advancement.criteria().isEmpty()) {
-			return false;
-		}
-		Identifier id = holder.id();
-		if (id.getNamespace().equals("blazeandcave") && id.getPath().startsWith("technical/")) {
-			return false;
-		}
-		return id.getNamespace().equals("minecraft") || id.getNamespace().equals("blazeandcave");
-	}
+    private static void silently(Runnable action) {
+        silentDepth++;
+        try {
+            action.run();
+        } finally {
+            silentDepth--;
+        }
+    }
 
-	/** Called from the mixin after a player really obtained a new criterion. */
-	public static void onAwarded(ServerPlayer player, AdvancementHolder holder, String criterion) {
-		if (isSilent() || !isSynced(holder)) {
-			return;
-		}
-		Together.changed(player);
-		TeamStore store = Together.teams();
-		Team team = store.teamOf(player.getUUID());
-		if (team == null) {
+    /**
+     * Which advancements are shared: visible ones (with a display) that have criteria. Not shared:
+     * recipe unlocks (no display), BlazeandCave's technical triggers, our own ability entries.
+     */
+    public static boolean isSynced(AdvancementHolder holder) {
+        Advancement advancement = holder.value();
+        if (advancement.display().isEmpty() || advancement.criteria().isEmpty()) {
+            return false;
+        }
+        Identifier id = holder.id();
+        if (id.getNamespace().equals("blazeandcave") && id.getPath().startsWith("technical/")) {
+            return false;
+        }
+        return id.getNamespace().equals("minecraft") || id.getNamespace().equals("blazeandcave");
+    }
+
+    /** Called from the mixin after a player really obtained a new criterion. */
+    public static void onAwarded(ServerPlayer player, AdvancementHolder holder, String criterion) {
+        if (isSilent() || !isSynced(holder)) {
+            return;
+        }
+        Together.changed(player);
+        TeamStore store = Together.teams();
+        Team team = store.teamOf(player.getUUID());
+        if (team == null) {
             if (player.getAdvancements().getOrStartProgress(holder).isDone()) {
                 Together.earned(player, player, holder.value().display().orElseThrow().title());
             }
-			return;
-		}
-		String id = holder.id().toString();
-		boolean wasDone = isDone(team, holder);
-		if (team.grant(id, criterion)) {
-			store.markDirty();
-		}
-		for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
-			Together.changed(mate);
-			silently(() -> mate.getAdvancements().award(holder, criterion));
-		}
-		if (!wasDone && isDone(team, holder)) {
+            return;
+        }
+        String id = holder.id().toString();
+        boolean wasDone = isDone(team, holder);
+        if (team.grant(id, criterion)) {
+            store.markDirty();
+        }
+        for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
+            Together.changed(mate);
+            silently(() -> mate.getAdvancements().award(holder, criterion));
+        }
+        if (!wasDone && isDone(team, holder)) {
+            team.credit(id, player.getUUID());
             var title = holder.value().display().orElseThrow().title();
             Together.earned(player, player, title);
             for (var mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
                 Together.earned(mate, player, title);
             }
-			Together.LOGGER.info("Team {} completed {} (by {})", team.name(), id, player.getName().getString());
-		}
-	}
+            Together.LOGGER.info(
+                    "Team {} completed {} (by {})", team.name(), id, player.getName().getString());
+        }
+    }
 
-	/** Called from the mixin after a criterion was revoked from a player (e.g. by an admin command). */
-	public static void onRevoked(ServerPlayer player, AdvancementHolder holder, String criterion) {
-		if (isSilent() || !isSynced(holder)) {
-			return;
-		}
-		Together.changed(player);
-		TeamStore store = Together.teams();
-		Team team = store.teamOf(player.getUUID());
-		if (team == null) {
-			return;
-		}
-		if (team.revoke(holder.id().toString(), criterion)) {
-			store.markDirty();
-		}
-		for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
-			Together.changed(mate);
-			silently(() -> mate.getAdvancements().revoke(holder, criterion));
-		}
-	}
+    /**
+     * Called from the mixin after a criterion was revoked from a player (e.g. by an admin command).
+     */
+    public static void onRevoked(ServerPlayer player, AdvancementHolder holder, String criterion) {
+        if (isSilent() || !isSynced(holder)) {
+            return;
+        }
+        Together.changed(player);
+        TeamStore store = Together.teams();
+        Team team = store.teamOf(player.getUUID());
+        if (team == null) {
+            return;
+        }
+        if (team.revoke(holder.id().toString(), criterion)) {
+            if (!isDone(team, holder)) team.removeCredit(holder.id().toString());
+            store.markDirty();
+        }
+        for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
+            Together.changed(mate);
+            silently(() -> mate.getAdvancements().revoke(holder, criterion));
+        }
+    }
 
-	/**
-	 * Makes the player's shared advancements exactly equal to the team's progress.
-	 * With {@code team == null} this is a full reset of shared advancements.
-	 */
-	public static void mirror(ServerPlayer player, @Nullable Team team) {
-		MinecraftServer server = player.level().getServer();
-		Together.changed(player);
-		PlayerAdvancements advancements = player.getAdvancements();
-		silently(() -> {
-			for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-				if (!isSynced(holder)) {
-					continue;
-				}
-				Set<String> target = team == null ? Set.of() : team.criteria(holder.id().toString());
-				AdvancementProgress progress = advancements.getOrStartProgress(holder);
-				for (String done : copy(progress.getCompletedCriteria())) {
-					if (!target.contains(done)) {
-						advancements.revoke(holder, done);
-					}
-				}
-				for (String criterion : target) {
-					if (holder.value().criteria().containsKey(criterion)) {
-						advancements.award(holder, criterion);
-					}
-				}
-			}
-		});
-	}
+    /**
+     * Makes the player's shared advancements exactly equal to the team's progress. With {@code team
+     * == null} this is a full reset of shared advancements.
+     */
+    public static void mirror(ServerPlayer player, @Nullable Team team) {
+        MinecraftServer server = player.level().getServer();
+        Together.changed(player);
+        PlayerAdvancements advancements = player.getAdvancements();
+        silently(
+                () -> {
+                    for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+                        if (!isSynced(holder)) {
+                            continue;
+                        }
+                        Set<String> target =
+                                team == null ? Set.of() : team.criteria(holder.id().toString());
+                        AdvancementProgress progress = advancements.getOrStartProgress(holder);
+                        for (String done : copy(progress.getCompletedCriteria())) {
+                            if (!target.contains(done)) {
+                                advancements.revoke(holder, done);
+                            }
+                        }
+                        for (String criterion : target) {
+                            if (holder.value().criteria().containsKey(criterion)) {
+                                advancements.award(holder, criterion);
+                            }
+                        }
+                    }
+                });
+    }
 
-	/** The player's current shared progress, used as a new team's starting point. */
-	public static Map<String, Set<String>> capture(ServerPlayer player) {
-		MinecraftServer server = player.level().getServer();
-		PlayerAdvancements advancements = player.getAdvancements();
-		Map<String, Set<String>> out = new HashMap<>();
-		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-			if (!isSynced(holder)) {
-				continue;
-			}
-			Set<String> done = new LinkedHashSet<>(copy(advancements.getOrStartProgress(holder).getCompletedCriteria()));
-			if (!done.isEmpty()) {
-				out.put(holder.id().toString(), done);
-			}
-		}
-		return out;
-	}
+    static void seed(Team team, ServerPlayer founder) {
+        team.replaceProgress(capture(founder));
+        var manager = founder.level().getServer().getAdvancements();
+        for (String id : team.progress().keySet()) {
+            var holder = manager.get(Identifier.parse(id));
+            if (holder != null && isDone(team, holder)) team.credit(id, founder.getUUID());
+        }
+    }
 
-	/** Number of shared advancements the team has completed. */
-	public static int completedCount(MinecraftServer server, Team team) {
-		int count = 0;
-		for (String id : team.progress().keySet()) {
-			AdvancementHolder holder = server.getAdvancements().get(Identifier.parse(id));
-			if (holder != null && isSynced(holder) && isDone(team, holder)) {
-				count++;
-			}
-		}
-		return count;
-	}
+    /** The player's current shared progress, used as a new team's starting point. */
+    public static Map<String, Set<String>> capture(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        PlayerAdvancements advancements = player.getAdvancements();
+        Map<String, Set<String>> out = new HashMap<>();
+        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+            if (!isSynced(holder)) {
+                continue;
+            }
+            Set<String> done =
+                    new LinkedHashSet<>(
+                            copy(advancements.getOrStartProgress(holder).getCompletedCriteria()));
+            if (!done.isEmpty()) {
+                out.put(holder.id().toString(), done);
+            }
+        }
+        return out;
+    }
 
-	/** Total number of shared advancements on the server. */
-	public static int totalCount(MinecraftServer server) {
-		int count = 0;
-		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-			if (isSynced(holder)) {
-				count++;
-			}
-		}
-		return count;
-	}
+    /** Number of shared advancements the team has completed. */
+    public static int completedCount(MinecraftServer server, Team team) {
+        return team.score(server.getAdvancements()).total();
+    }
 
-	private static boolean isDone(Team team, AdvancementHolder holder) {
-		Set<String> criteria = team.criteria(holder.id().toString());
-		return !criteria.isEmpty() && holder.value().requirements().test(criteria::contains);
-	}
+    /** Total number of shared advancements on the server. */
+    public static int totalCount(MinecraftServer server) {
+        int count = 0;
+        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+            if (isSynced(holder)) {
+                count++;
+            }
+        }
+        return count;
+    }
 
-	private static List<ServerPlayer> onlineMates(MinecraftServer server, Team team, UUID except) {
-		List<ServerPlayer> out = new ArrayList<>();
-		for (UUID member : team.members()) {
-			if (!member.equals(except)) {
-				ServerPlayer mate = server.getPlayerList().getPlayer(member);
-				if (mate != null) {
-					out.add(mate);
-				}
-			}
-		}
-		return out;
-	}
+    static boolean isDone(Team team, AdvancementHolder holder) {
+        Set<String> criteria = team.criteria(holder.id().toString());
+        return !criteria.isEmpty() && holder.value().requirements().test(criteria::contains);
+    }
 
-	private static List<String> copy(Iterable<String> criteria) {
-		List<String> out = new ArrayList<>();
-		criteria.forEach(out::add);
-		return out;
-	}
+    private static List<ServerPlayer> onlineMates(MinecraftServer server, Team team, UUID except) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (UUID member : team.members()) {
+            if (!member.equals(except)) {
+                ServerPlayer mate = server.getPlayerList().getPlayer(member);
+                if (mate != null) {
+                    out.add(mate);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static List<String> copy(Iterable<String> criteria) {
+        List<String> out = new ArrayList<>();
+        criteria.forEach(out::add);
+        return out;
+    }
 }

@@ -89,6 +89,7 @@ public final class TeamStore {
                         // Prime the cache before ticks begin, so the first autosave only copies
                         // changed teams.
                         team.advanceMilestone(data.milestone());
+                        team.restoreAuthors(data.authors());
                         var crest = Crest.decode(data.crest());
                         if (crest != null) team.setCrest(crest);
                         team.snapshot();

@@ -2,6 +2,7 @@ package com.diskree.achievetodo.together;
 
 import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.networking.s2c.CrestView;
+import com.diskree.achievetodo.networking.s2c.TeamBadge;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
 import java.util.*;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -155,11 +156,34 @@ public final class Together {
         if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name)))
             store.markDirty();
         TeamService.onJoin(p);
+        for (var badge : badges.values()) ServerPlayNetworking.send(p, badge);
         syncTeamCooldown(p);
         dirty.remove(p.getUUID());
         bursts.remove(p.getUUID());
         refresh(p);
         event.join(p);
+    }
+
+    private static final Map<UUID, TeamBadge> badges = new HashMap<>();
+
+    static void publishBadge(MinecraftServer server, Team team) {
+        var badge =
+                new TeamBadge(
+                        team.id(),
+                        team.name(),
+                        team.crest().encode(),
+                        Crest.tierFor(AdvancementSync.completedCount(server, team)));
+        if (!badge.equals(badges.put(team.id(), badge))) broadcastBadge(server, badge);
+    }
+
+    static void removeBadge(MinecraftServer server, Team team) {
+        if (badges.remove(team.id()) != null)
+            broadcastBadge(server, new TeamBadge(team.id(), "", "", 0));
+    }
+
+    private static void broadcastBadge(MinecraftServer server, TeamBadge badge) {
+        for (var player : server.getPlayerList().getPlayers())
+            ServerPlayNetworking.send(player, badge);
     }
 
     private static final Map<UUID, UUID> crestTeams = new HashMap<>();
@@ -183,6 +207,8 @@ public final class Together {
         int count = 0;
         if (team != null) {
             count = AdvancementSync.completedCount(server, team);
+            var badge = badges.get(team.id());
+            if (badge == null || badge.tier() != Crest.tierFor(count)) publishBadge(server, team);
         } else {
             for (var holder : server.getAdvancements().getAllAdvancements()) {
                 if (AdvancementSync.isSynced(holder)
@@ -236,7 +262,7 @@ public final class Together {
             display.setSeeFriendlyInvisibles(false);
         }
         var prefix = team == null ? Component.empty() : Palette.teamTag(team.name()).append(" ");
-        var suffix = Palette.muted(" <" + count + ">");
+        var suffix = Palette.text(" <" + count + ">").withColor(0xffce88);
         if (!prefix.equals(display.getPlayerPrefix())) display.setPlayerPrefix(prefix);
         if (!suffix.equals(display.getPlayerSuffix())) display.setPlayerSuffix(suffix);
         var previous = board.getPlayersTeam(p.getScoreboardName());
@@ -257,7 +283,11 @@ public final class Together {
                     store = TeamStore.load(dir);
                     event = new EventBar(s, store, dir.resolve("event.properties"));
                 });
-        ServerLifecycleEvents.SERVER_STARTED.register(s -> event.start());
+        ServerLifecycleEvents.SERVER_STARTED.register(
+                s -> {
+                    event.start();
+                    for (var team : store.all()) publishBadge(s, team);
+                });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> {
                     crestTeams.remove(handler.player.getUUID());
@@ -280,6 +310,7 @@ public final class Together {
                     store = null;
                     dirty.clear();
                     crestTeams.clear();
+                    badges.clear();
                     bursts.clear();
                     milestones.clear();
                     TeamCommands.clear();

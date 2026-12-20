@@ -349,6 +349,11 @@ final class RankingScreen extends Screen {
         row(g, e, rank, points(e, elapsed), top, mx, my, direction);
     }
 
+    private int[] badge(Entry entry) {
+        if (entry.solo()) return null;
+        return demo ? BadgeBook.sample(entry.name(), entry.points()) : BadgeBook.ranked(entry.id());
+    }
+
     private void podium(
             GuiGraphicsExtractor g, int place, int left, int tint, int mx, int my, long age) {
 
@@ -389,7 +394,9 @@ final class RankingScreen extends Screen {
         int base = top + h;
         g.centeredText(font, fit(font, e.name(), 64), center, base - 48, tint);
         if (ownRank == place) TeamArt.diamond(g, left + 104, top + 10, GOLD);
-        faces(g, e, center, base - 36, e.solo() ? 18 : winner ? 16 : 14);
+        var pixels = badge(e);
+        if (pixels != null) BadgeBook.draw(g, pixels, center - 10, base - 38, 20);
+        else faces(g, e, center, base - 36, e.solo() ? 18 : winner ? 16 : 14);
         long elapsed = time() - moveAt;
         if (elapsed >= MOVE_MS && elapsed < 5000)
             drawDirection(
@@ -424,7 +431,15 @@ final class RankingScreen extends Screen {
         }
         g.centeredText(font, "" + rank, 25, top + 6, own ? GOLD : MUTED);
         drawDirection(g, direction, 41, top + 9);
-        g.text(font, fit(font, e.name(), 100), 56, top + 6, own ? GOLD : TEXT, false);
+        var pixels = badge(e);
+        if (pixels != null) BadgeBook.draw(g, pixels, 55, top + 1, 17);
+        g.text(
+                font,
+                fit(font, e.name(), pixels == null ? 100 : 80),
+                pixels == null ? 56 : 76,
+                top + 6,
+                own ? GOLD : TEXT,
+                false);
         if (e.solo()) g.text(font, "Соло", 157, top + 6, MUTED, false);
         faces(g, e, 211, top + (e.solo() ? 1 : 3), e.solo() ? 16 : 12);
         right(g, score + " ◆", 362, top + 6, own ? GOLD : TEXT);
@@ -442,7 +457,11 @@ final class RankingScreen extends Screen {
 
     private void summary(GuiGraphicsExtractor g, int mx, int my, long elapsed) {
         TeamArt.frame(g, 10, 222, 364, 28, 0xffbc864c);
-        fox(g, 17, 228);
+        int[] pixels = ownRank == 0 ? null : badge(entries.get(ownRank - 1));
+        if (pixels != null) BadgeBook.draw(g, pixels, 15, 225, 20);
+        else if (ownRank > 0 && entries.get(ownRank - 1).solo())
+            faces(g, entries.get(ownRank - 1), 25, 228, 16);
+        else fox(g, 17, 228);
         if (ownRank == 0) {
             String hint =
                     revision == 0 ? "Моё место · —" : "Первое достижение откроет место в рейтинге";
@@ -518,7 +537,7 @@ final class RankingScreen extends Screen {
         g.text(font, text, edge - font.width(text), top, tint, false);
     }
 
-    private static void trophy(GuiGraphicsExtractor g, int x, int y) {
+    static void trophy(GuiGraphicsExtractor g, int x, int y) {
         g.fill(x, y + 1, x + 16, y + 7, GOLD);
         g.fill(x + 1, y + 2, x + 15, y + 6, 0xff2b2528);
         g.fill(x + 3, y, x + 13, y + 8, GOLD);
@@ -530,7 +549,7 @@ final class RankingScreen extends Screen {
         g.fill(x + 3, y + 15, x + 13, y + 16, 0xff965331);
     }
 
-    private static void crown(GuiGraphicsExtractor g, int x, int y) {
+    static void crown(GuiGraphicsExtractor g, int x, int y) {
         g.fill(x, y + 5, x + 16, y + 10, GOLD);
         g.fill(x, y + 1, x + 3, y + 6, GOLD);
         g.fill(x + 13, y + 1, x + 16, y + 6, GOLD);

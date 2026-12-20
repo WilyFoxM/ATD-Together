@@ -7,6 +7,17 @@ import java.util.UUID;
 public record Crest(
         int shape, int pattern, int symbol, int fieldColor, int patternColor, int symbolColor) {
     public static final int SYMBOLS = 48;
+    private static final int[] POINTS = {0, 100, 250, 500, 750, 1000, 1500};
+
+    public static int tierFor(int score) {
+        int i = 0;
+        while (i + 1 < POINTS.length && score >= POINTS[i + 1]) i++;
+        return i;
+    }
+
+    public static int threshold(int tier) {
+        return POINTS[tier];
+    }
 
     public Crest {
         if (shape < 0

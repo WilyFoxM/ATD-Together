@@ -39,7 +39,8 @@ abstract class EventRibbonMixin {
                 y,
                 Minecraft.getInstance().font.width(event.getName()),
                 event.getProgress(),
-                event.getColor());
+                event.getColor(),
+                event.getName().getString());
         ci.cancel();
     }
 }

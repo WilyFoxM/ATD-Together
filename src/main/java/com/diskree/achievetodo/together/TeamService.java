@@ -49,8 +49,9 @@ public final class TeamService {
             return Result.fail(founder.getName().getString() + " уже состоит в команде.");
         }
         Team team = Team.create(name, founder.getUUID());
-        team.replaceProgress(AdvancementSync.capture(founder));
+        AdvancementSync.seed(team, founder);
         store.put(team);
+        Together.publishBadge(founder.level().getServer(), team);
         store.names.put(founder.getUUID(), founder.getScoreboardName());
         Together.changed(founder);
         Together.notifyMembers(
@@ -118,6 +119,7 @@ public final class TeamService {
         resetOrSchedule(server, player);
         if (team.members().isEmpty()) {
             store.remove(team);
+            Together.removeBadge(server, team);
             return Result.ok(
                             Palette.text(playerName + " покидает ")
                                     .append(Palette.teamTag(team.name()))
@@ -136,6 +138,7 @@ public final class TeamService {
         TeamStore store = Together.teams();
         Together.notifyMembers(server, team, "disband", "");
         store.remove(team);
+        Together.removeBadge(server, team);
         for (UUID member : team.members()) {
             resetOrSchedule(server, member);
         }

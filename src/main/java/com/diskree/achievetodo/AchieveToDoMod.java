@@ -102,6 +102,9 @@ public class AchieveToDoMod implements ModInitializer {
 
     private static void registerPayloads() {
         PayloadTypeRegistry.serverboundPlay().register(TeamRequest.ID, TeamRequest.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ContributionView.ID, ContributionView.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(EventCue.ID, EventCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TeamBadge.ID, TeamBadge.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CrestView.ID, CrestView.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeamView.ID, TeamView.CODEC);
         PayloadTypeRegistry.clientboundPlay()

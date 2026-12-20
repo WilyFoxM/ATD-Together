@@ -7,6 +7,8 @@ import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.injection.mixin.client.BossOverlayAccessor;
 import com.diskree.achievetodo.networking.s2c.CrestView;
+import com.diskree.achievetodo.networking.s2c.EventCue;
+import com.diskree.achievetodo.networking.s2c.TeamBadge;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
 import com.diskree.achievetodo.together.Crest;
 import com.diskree.achievetodo.together.Team;
@@ -54,14 +56,14 @@ public final class TogetherHud {
     private static Component title = Component.empty();
     private static int demoStep = -1;
     private static float fill = 0;
-    private static long lastFrame;
+    private static long lastFrame, frameAt;
     private static AbilityType blocked;
     private static boolean lockDemo;
     private static long lockedAt, lastAttempt;
     private static AbilityType lastBlocked;
     private static final int LOCK_DURATION = 2600;
 
-    private static long now() {
+    static long now() {
         return System.nanoTime() / 1_000_000L;
     }
 
@@ -81,12 +83,7 @@ public final class TogetherHud {
     static int[] crestPixels() {
         int tier = HeraldryScreen.tierFor(count);
         if (cachedPixels == null || cachedTier != tier) {
-            var c = currentCrest;
-            cachedPixels =
-                    HeraldryArt.crest(
-                            new int[] {c.shape(), c.pattern(), c.symbol()},
-                            new int[] {c.fieldColor(), c.patternColor(), c.symbolColor()},
-                            tier);
+            cachedPixels = BadgeBook.pixels(currentCrest, tier);
             cachedTier = tier;
         }
         return cachedPixels;
@@ -103,6 +100,10 @@ public final class TogetherHud {
                                             currentCrest = Crest.decode(msg.design());
                                             cachedPixels = null;
                                         }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                TeamBadge.ID, (msg, ctx) -> ctx.client().execute(() -> BadgeBook.update(msg)));
+        ClientPlayNetworking.registerGlobalReceiver(
+                EventCue.ID, (msg, ctx) -> ctx.client().execute(() -> EventCeremony.show(msg)));
         TeamScreen.register();
         net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback.EVENT.register(
                 image -> image instanceof LockedItemTooltip tooltip ? tooltip : null);
@@ -126,6 +127,7 @@ public final class TogetherHud {
                 (handler, client) -> {
                     Trailer.stop();
                     count = -1;
+                    BadgeBook.clear();
                     currentCrest = null;
                     cachedPixels = null;
                     crestTeam = "";
@@ -140,6 +142,13 @@ public final class TogetherHud {
                         dispatcher.register(
                                 literal("atdhud")
                                         .then(Trailer.command())
+                                        .then(
+                                                literal("start")
+                                                        .executes(
+                                                                c -> EventCeremony.preview(false)))
+                                        .then(
+                                                literal("finish")
+                                                        .executes(c -> EventCeremony.preview(true)))
                                         .then(literal("menu").executes(c -> TeamScreen.preview()))
                                         .then(
                                                 literal("heraldry")
@@ -257,11 +266,12 @@ public final class TogetherHud {
     private static long errorAt;
 
     private static void clearEvents() {
+        EventCeremony.clear();
         error = "";
 
         blocked = lastBlocked = null;
         lockDemo = false;
-        awardAt = milestoneAt = 0;
+        frameAt = awardAt = milestoneAt = 0;
         timing.reset();
         toastGeneration++;
         batch = 0;
@@ -305,14 +315,15 @@ public final class TogetherHud {
                             split < 0 ? "Готово" : text.substring(0, split),
                             split < 0 ? text : text.substring(split + 1).strip());
                 }
-                case "create" -> social("create", name, heading, "Команда создана");
-                case "rename" -> social("rename", "", "Новое название", msg.team());
+                case "create" -> teamNotice("create", name, heading, "Команда создана", msg.team());
+                case "rename" -> teamNotice("rename", "", "Новое название", msg.team(), msg.team());
                 case "join" ->
-                        social(
+                        teamNotice(
                                 "member:" + name,
                                 name,
                                 heading,
-                                self ? "Вы в команде" : "+ " + name);
+                                self ? "Вы в команде" : "+ " + name,
+                                msg.team());
                 case "leave", "kick" -> {
                     boolean kicked = msg.kind().equals("kick");
                     String label =
@@ -381,7 +392,10 @@ public final class TogetherHud {
             fill = fraction();
             return;
         }
-        if (!team.isEmpty()) award(msg.actor(), msg.title(), msg.earned());
+        if (!team.isEmpty()) {
+            award(msg.actor(), msg.title(), msg.earned());
+            if (Crest.tierFor(count) > Crest.tierFor(old)) frameAt = now();
+        }
         if (opened != null) unlock(opened, n);
         if (team.isEmpty()) {
             int reached = Team.milestoneAt(count);
@@ -442,7 +456,14 @@ public final class TogetherHud {
     }
 
     private static void social(String key, String name, String heading, String line) {
-        enqueue(key, new Notice(name, heading, line, ItemStack.EMPTY));
+        teamNotice(key, name, heading, line, team);
+    }
+
+    private static void teamNotice(
+            String key, String name, String heading, String line, String team) {
+        var toast = new Notice(name, heading, line, ItemStack.EMPTY);
+        if (!key.equals("success")) toast.badge = BadgeBook.named(team);
+        enqueue(key, toast);
     }
 
     private static void enqueue(String key, Notice notice) {
@@ -453,6 +474,7 @@ public final class TogetherHud {
                 && current.visibility == Toast.Visibility.SHOW) {
             if (!current.heading.equals(notice.heading) || !current.line.equals(notice.line)) {
                 current.actor = notice.actor;
+                current.badge = notice.badge;
                 current.heading = notice.heading;
                 current.line = notice.line;
                 if (current.duration != 0)
@@ -471,6 +493,7 @@ public final class TogetherHud {
     static final class Notice implements Toast {
         private final int generation = toastGeneration;
         private String actor, heading, line;
+        private int[] badge;
         private Object token = Toast.NO_TOKEN;
         private long elapsed;
 
@@ -483,12 +506,15 @@ public final class TogetherHud {
         private final boolean invitation;
 
         static Notice invitation(String actor, String teamName) {
-            return new Notice(
-                    actor,
-                    "Приглашение в " + teamName,
-                    "Меню команды · 5 мин",
-                    ItemStack.EMPTY,
-                    true);
+            var toast =
+                    new Notice(
+                            actor,
+                            "Приглашение в " + teamName,
+                            "Меню команды · 5 мин",
+                            ItemStack.EMPTY,
+                            true);
+            toast.badge = demoAt != 0 ? BadgeBook.sample(teamName, 250) : BadgeBook.named(teamName);
+            return toast;
         }
 
         private long duration;
@@ -535,7 +561,8 @@ public final class TogetherHud {
             TeamArt.frame(g, 4, 3, 25, 25, accent);
             g.text(font, fit(font, heading, width() - 38), 33, 5, accent, false);
             g.text(font, fit(font, line, width() - 38), 33, 17, TEXT, false);
-            if (invitation) TeamArt.letter(g, 6, 8, true);
+            if (badge != null) BadgeBook.draw(g, badge, 6, 5, 20);
+            else if (invitation) TeamArt.letter(g, 6, 8, true);
             else if (!icon.isEmpty()) g.item(icon, 8, 7);
             else {
                 var connection = Minecraft.getInstance().getConnection();
@@ -551,7 +578,7 @@ public final class TogetherHud {
     }
 
     private static int bossClearance(Minecraft client, int width, float panelWidth) {
-        if (width >= 2 * (panelWidth + 132)) return 0;
+        if (width >= 2 * (panelWidth + 144)) return 0;
         var overlay = (BossOverlayAccessor) client.gui.hud.getBossOverlay();
         int bars = Math.max(demoAt != 0 ? 1 : 0, overlay.together$events().size());
         // Vanilla stops adding rows at one third of the screen.
@@ -668,16 +695,17 @@ public final class TogetherHud {
                 || mc.player == null
                 || hudHidden(mc)) return;
         long time = now();
+        boolean ceremony = mc.gui.screen() == null && EventCeremony.draw(g, mc, time);
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;
-        boolean rewardVisible = awardAt != 0 && time - awardAt < 3100;
+        boolean rewardVisible = !ceremony && awardAt != 0 && time - awardAt < 3100;
         if (!drawError(
                 g,
                 mc.font,
                 g.guiWidth() / 2,
                 g.guiHeight() - (rewardVisible ? 98 : 73),
                 Math.min(300, g.guiWidth() - 16))) drawLock(g, mc.font, time);
-        if (!demo && count < 0) return;
+        if (ceremony || (!demo && count < 0)) return;
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight();
         String label = demo ? "Foxes" : team.isEmpty() ? "Соло" : team;
@@ -803,6 +831,24 @@ public final class TogetherHud {
         if (currentCrest != null && !team.isEmpty() && demoAt == 0 && !Trailer.active())
             HeraldryArt.draw(g, crestPixels(), 6, 8, 1);
         else fox(g, 8, 10);
+        long age = now() - frameAt;
+        if (frameAt != 0
+                && age >= 0
+                && age < 1800
+                && !team.isEmpty()
+                && demoAt == 0
+                && !Trailer.active()) {
+            int tint = HeraldryArt.METALS[Crest.tierFor(count)];
+            int distance = 10 + (int) (age / 400);
+            for (int i = 0; i < 4; i++) {
+                double angle = i * Math.PI / 2 + age * .003;
+                TeamArt.diamond(
+                        g,
+                        16 + (int) (Math.cos(angle) * distance),
+                        18 + (int) (Math.sin(angle) * distance),
+                        i % 2 == 0 ? TEXT : tint);
+            }
+        }
         int scoreX = 144 - font.width(score);
         g.text(font, fit(font, label, scoreX - 35), 31, 5, GOLD, false);
         g.text(font, score, scoreX, 5, TEXT, false);
@@ -837,6 +883,11 @@ public final class TogetherHud {
             TeamArt.diamond(g, anchor, y - 10, GOLD);
         }
         g.centeredText(font, label, w / 2, y - 14, TEXT);
+        int[] pixels =
+                demoAt != 0 || Trailer.active()
+                        ? BadgeBook.sample("Foxes", milestone)
+                        : team.isEmpty() ? null : BadgeBook.named(label);
+        if (pixels != null) BadgeBook.draw(g, pixels, w / 2 - 13, y - 44, 26);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(w / 2f, y);

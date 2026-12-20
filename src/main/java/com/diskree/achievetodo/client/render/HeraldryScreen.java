@@ -88,7 +88,7 @@ final class HeraldryScreen extends Screen {
     private static final String[] FRAMES = {
         "Дерево", "Медь", "Железо", "Золото", "Алмаз", "Незерит", "Звёздная"
     };
-    private static final int[] POINTS = {0, 100, 250, 500, 750, 1000, 1500};
+
     private static final int[][] PALETTES = {
         {11, 9, 1},
         {14, 12, 4},
@@ -132,9 +132,7 @@ final class HeraldryScreen extends Screen {
     }
 
     static int tierFor(int score) {
-        int i = 0;
-        while (i + 1 < POINTS.length && score >= POINTS[i + 1]) i++;
-        return i;
+        return Crest.tierFor(score);
     }
 
     @Override
@@ -423,7 +421,11 @@ final class HeraldryScreen extends Screen {
         g.fill(14, 172, 146, 173, 0xff684e40);
         g.centeredText(font, "Рамка · " + FRAMES[tier], 80, 204, METALS[tier]);
         g.centeredText(
-                font, tier == 0 ? "С начала игры" : POINTS[tier] + " достижений", 80, 219, TEXT);
+                font,
+                tier == 0 ? "С начала игры" : Crest.threshold(tier) + " достижений",
+                80,
+                219,
+                TEXT);
         g.centeredText(
                 font,
                 parent != null && tier == tierFor(progressCount())

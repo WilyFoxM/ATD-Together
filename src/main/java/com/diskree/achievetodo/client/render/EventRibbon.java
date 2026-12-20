@@ -33,8 +33,18 @@ public final class EventRibbon {
             int y,
             int titleWidth,
             float progress,
-            BossEvent.BossBarColor color) {
-        int half = Math.max(94, titleWidth / 2 + 17);
+            BossEvent.BossBarColor color,
+            String title) {
+        int start = title.indexOf("№1 [");
+        int end = title.indexOf(']', start + 4);
+        String team = start >= 0 && end > start + 4 ? title.substring(start + 4, end) : "";
+        var pixels =
+                team.isEmpty()
+                        ? null
+                        : title.startsWith("Демо")
+                                ? BadgeBook.sample(team, 250)
+                                : BadgeBook.named(team);
+        int half = Math.max(94, titleWidth / 2 + (pixels == null ? 17 : 24));
         int tint =
                 switch (color) {
                     case RED -> 0xffff8777;
@@ -43,8 +53,20 @@ public final class EventRibbon {
                 };
         TeamArt.frame(g, center - half, y - 12, half * 2, 19, 0xff95623f);
         TeamArt.diamond(g, center - half + 8, y - 5, GOLD);
-        TeamArt.diamond(g, center + half - 9, y - 5, GOLD);
-        TeamArt.meter(g, center - half + 5, y - 1, half * 2 - 10, 5, progress, 12, tint);
+        if (pixels == null) TeamArt.diamond(g, center + half - 9, y - 5, GOLD);
+        else {
+            TeamArt.frame(g, center + half - 20, y - 12, 20, 19, 0xff95623f);
+            BadgeBook.draw(g, pixels, center + half - 17, y - 10, 14);
+        }
+        TeamArt.meter(
+                g,
+                center - half + 5,
+                y - 1,
+                half * 2 - (pixels == null ? 10 : 29),
+                5,
+                progress,
+                12,
+                tint);
     }
 
     static void demo(GuiGraphicsExtractor g, Font font, long age) {
@@ -63,7 +85,8 @@ public final class EventRibbon {
                 TogetherHud.TOP_MARGIN + 12,
                 width,
                 seconds / 60f,
-                seconds > 30 ? BossEvent.BossBarColor.GREEN : BossEvent.BossBarColor.YELLOW);
+                seconds > 30 ? BossEvent.BossBarColor.GREEN : BossEvent.BossBarColor.YELLOW,
+                title.getString());
         g.text(font, title, center - width / 2, TogetherHud.TOP_MARGIN + 3, -1);
     }
 }

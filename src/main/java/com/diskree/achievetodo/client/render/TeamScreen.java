@@ -5,6 +5,7 @@ import static com.diskree.achievetodo.client.render.TogetherHud.*;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.TeamRequest.Action;
+import com.diskree.achievetodo.networking.s2c.ContributionView;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import com.diskree.achievetodo.together.Crest;
@@ -54,6 +55,7 @@ final class TeamScreen extends Screen {
     private int x, y, offset, pending, ticks;
     private float scale;
     private TeamView view;
+    private ContributionView contributions;
     private Page page = Page.HOME;
     private Person selected;
     private Action confirmation, sent;
@@ -78,6 +80,16 @@ final class TeamScreen extends Screen {
                                             if (ctx.client().gui.screen()
                                                     instanceof TeamScreen screen)
                                                 screen.receive(msg);
+                                        }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                ContributionView.ID,
+                (msg, ctx) ->
+                        ctx.client()
+                                .execute(
+                                        () -> {
+                                            if (ctx.client().gui.screen()
+                                                    instanceof TeamScreen screen)
+                                                screen.receiveContributions(msg);
                                         }));
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
@@ -121,6 +133,7 @@ final class TeamScreen extends Screen {
 
     private void sample(boolean inTeam) {
         preview = true;
+        contributions = inTeam ? new ContributionView(0, java.util.List.of(21, 14, 7), 0, 0) : null;
         opened = System.nanoTime();
         var player = minecraft.player;
 
@@ -216,6 +229,13 @@ final class TeamScreen extends Screen {
         return pending != 0 && sent != Action.VIEW && sent != Action.PLAYERS;
     }
 
+    private void receiveContributions(ContributionView next) {
+        if (!preview
+                && joined()
+                && next.sequence() == view.sequence()
+                && next.points().size() == view.members().size()) contributions = next;
+    }
+
     private void receive(TeamView next) {
         if (preview || next.sequence() != pending) return;
         boolean changed =
@@ -227,6 +247,7 @@ final class TeamScreen extends Screen {
         boolean redraw = changed || newInvite || !view.candidates().equals(next.candidates());
         boolean submitted = changing();
         pending = 0;
+        if (changed) contributions = null;
         view = next;
         if (submitted) {
             status = next.message();
@@ -561,6 +582,44 @@ final class TeamScreen extends Screen {
         }
         g.pose().popMatrix();
         super.extractRenderState(g, mouseX, mouseY, delta);
+        if (contributions != null
+                && joined()
+                && (page == Page.HOME || page == Page.MANAGE && !leader())) {
+            int mx = (int) Math.floor((mouseX - x) / scale);
+            int my = (int) Math.floor((mouseY - y) / scale);
+            if (mx >= 169 && mx < 305 && my >= 55 && my < 165)
+                contributionTooltip(g, mouseX, mouseY, my);
+        }
+    }
+
+    private void contributionTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY, int my) {
+        var lines = new java.util.ArrayList<Component>();
+        int slot = my < 73 ? -1 : (my - 73) / 23;
+        if (slot >= 0 && slot < view.members().size()) {
+            var member = view.members().get(slot);
+            lines.add(
+                    Component.literal(member.name() + (member.online() ? " · в сети" : " · офлайн"))
+                            .withColor(GOLD & 0xffffff));
+            lines.add(
+                    Component.literal(
+                            "Личный вклад · "
+                                    + contributions.points().get(slot)
+                                    + " из "
+                                    + contributions.total()
+                                    + " ("
+                                    + contributions.percent(slot)
+                                    + "%)"));
+        } else if (slot < 0)
+            lines.add(
+                    Component.literal("Достижения команды · " + contributions.total())
+                            .withColor(GOLD & 0xffffff));
+        else return;
+        if (contributions.former() > 0)
+            lines.add(Component.literal("Бывшие участники · " + contributions.former()));
+        if (contributions.unknown() > 0)
+            lines.add(Component.literal("Без авторства · " + contributions.unknown()));
+        lines.add(Component.literal("Зачёт за последнее условие").withColor(MUTED & 0xffffff));
+        g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
     }
 
     private void drawPage(GuiGraphicsExtractor g) {
@@ -590,7 +649,7 @@ final class TeamScreen extends Screen {
                         MUTED);
             }
             case INVITATION -> {
-                TeamArt.letter(g, 150, 62, true);
+                invitationIcon(g, 150, 59, true);
                 line(g, 84, "Команда " + view.inviteTeam(), GOLD);
                 line(g, 99, "Вас приглашает " + view.inviter(), TEXT);
                 line(g, 117, "Ваш прогресс заменится командным.", RED);
@@ -735,7 +794,13 @@ final class TeamScreen extends Screen {
     }
 
     private void roster(GuiGraphicsExtractor g) {
-        g.text(font, "Участники", 172, 60, GOLD, false);
+        g.text(
+                font,
+                contributions == null ? "Участники" : "Участники · вклад",
+                172,
+                60,
+                GOLD,
+                false);
         String size = view.members().size() + " / " + Team.MAX_MEMBERS;
         g.text(font, size, 302 - font.width(size), 60, MUTED, false);
         for (int i = 0; i < Team.MAX_MEMBERS; i++) {
@@ -753,22 +818,49 @@ final class TeamScreen extends Screen {
             face(g, p, 174, t + 2);
             g.text(font, fit(font, p.name(), 100), 195, t + 2, p.online() ? TEXT : MUTED, false);
             String role = p.leader() ? "Лидер" : "Участник";
+            int roleWidth = 100;
+            if (contributions != null) {
+                String points =
+                        contributions.points().get(i) + " · " + contributions.percent(i) + "%";
+                int start = 301 - font.width(points);
+                g.text(font, points, start, t + 12, GOLD, false);
+                roleWidth = start - 198;
+            }
             g.text(
                     font,
-                    role + (self(p) ? " · вы" : p.online() ? "" : " · офлайн"),
+                    fit(
+                            font,
+                            role
+                                    + (self(p) && contributions == null
+                                            ? " · вы"
+                                            : !p.online() && contributions == null
+                                                    ? " · офлайн"
+                                                    : ""),
+                            roleWidth),
                     195,
                     t + 12,
                     p.leader() ? GOLD : MUTED,
                     false);
-            g.fill(296, t + 8, 301, t + 13, p.online() ? GREEN : 0xff948986);
+            g.fill(296, t + 4, 301, t + 9, p.online() ? GREEN : 0xff948986);
         }
+    }
+
+    private void invitationIcon(GuiGraphicsExtractor g, int x, int y, boolean invited) {
+        int[] pixels =
+                !invited
+                        ? null
+                        : preview
+                                ? BadgeBook.sample("Foxes", 42)
+                                : BadgeBook.named(view.inviteTeam());
+        if (pixels == null) TeamArt.letter(g, x, y + 3, invited);
+        else BadgeBook.draw(g, pixels, x, y, 20);
     }
 
     private void invitations(GuiGraphicsExtractor g) {
         boolean invited = !view.token().isEmpty();
         g.text(font, "Приглашения", 172, 60, GOLD, false);
         g.fill(170, 74, 304, 114, INSET);
-        TeamArt.letter(g, 177, 87, invited);
+        invitationIcon(g, 177, 84, invited);
         if (invited) {
             g.text(font, view.inviteTeam(), 204, 84, TEXT, false);
             g.text(font, fit(font, "От " + view.inviter(), 96), 204, 97, MUTED, false);

@@ -3,6 +3,7 @@ package com.diskree.achievetodo.together;
 import static com.diskree.achievetodo.together.Together.teams;
 
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
+import com.diskree.achievetodo.networking.s2c.ContributionView;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import java.util.*;
@@ -21,7 +22,25 @@ final class TeamMenu {
                                 if (server.getPlayerList().getPlayer(p.getUUID()) != p) return;
                                 var result = apply(p, request);
                                 if (result != null) Together.feedback(p, result);
-                                ServerPlayNetworking.send(p, view(p, request, result));
+                                var response = view(p, request, result);
+                                ServerPlayNetworking.send(p, response);
+                                if (!response.members().isEmpty()
+                                        && ServerPlayNetworking.canSend(p, ContributionView.ID)) {
+                                    var score =
+                                            teams().teamOf(p.getUUID())
+                                                    .score(server.getAdvancements());
+                                    var points =
+                                            response.members().stream()
+                                                    .map(member -> score.count(member.id()))
+                                                    .toList();
+                                    ServerPlayNetworking.send(
+                                            p,
+                                            new ContributionView(
+                                                    response.sequence(),
+                                                    points,
+                                                    score.former(),
+                                                    score.unknown()));
+                                }
                             });
                 });
     }
@@ -44,6 +63,7 @@ final class TeamMenu {
                 if (crest == null) yield TeamService.Result.fail("Некорректный герб.");
                 if (!crest.equals(team.crest())) {
                     team.setCrest(crest);
+                    Together.publishBadge(server, team);
                     teams().markDirty();
                     for (var id : team.members()) {
                         var member = server.getPlayerList().getPlayer(id);
