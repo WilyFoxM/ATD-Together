@@ -6,7 +6,9 @@ import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.injection.mixin.client.BossOverlayAccessor;
+import com.diskree.achievetodo.networking.s2c.CrestView;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
+import com.diskree.achievetodo.together.Crest;
 import com.diskree.achievetodo.together.Team;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import java.nio.file.Files;
@@ -43,6 +45,8 @@ public final class TogetherHud {
     private static boolean visible = true, right;
     private static int scale = 100;
     private static String team = "";
+    private static long cooldownUntil;
+    private static final int CARD_HEIGHT = 36, COOLDOWN_HEIGHT = 15;
     private static int count = -1, previous, next, milestone, batch;
     private static AbilityType goal;
     private static long awardAt, milestoneAt, demoAt;
@@ -61,7 +65,44 @@ public final class TogetherHud {
         return System.nanoTime() / 1_000_000L;
     }
 
+    private static String crestTeam = "";
+    private static Crest currentCrest;
+    private static int[] cachedPixels;
+    private static int cachedTier;
+
+    static boolean hasCrest(String id) {
+        return currentCrest != null && crestTeam.equals(id);
+    }
+
+    static Crest currentCrest() {
+        return currentCrest;
+    }
+
+    static int[] crestPixels() {
+        int tier = HeraldryScreen.tierFor(count);
+        if (cachedPixels == null || cachedTier != tier) {
+            var c = currentCrest;
+            cachedPixels =
+                    HeraldryArt.crest(
+                            new int[] {c.shape(), c.pattern(), c.symbol()},
+                            new int[] {c.fieldColor(), c.patternColor(), c.symbolColor()},
+                            tier);
+            cachedTier = tier;
+        }
+        return cachedPixels;
+    }
+
     public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(
+                CrestView.ID,
+                (msg, ctx) ->
+                        ctx.client()
+                                .execute(
+                                        () -> {
+                                            crestTeam = msg.teamId();
+                                            currentCrest = Crest.decode(msg.design());
+                                            cachedPixels = null;
+                                        }));
         TeamScreen.register();
         net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback.EVENT.register(
                 image -> image instanceof LockedItemTooltip tooltip ? tooltip : null);
@@ -85,7 +126,11 @@ public final class TogetherHud {
                 (handler, client) -> {
                     Trailer.stop();
                     count = -1;
+                    currentCrest = null;
+                    cachedPixels = null;
+                    crestTeam = "";
                     team = "";
+                    cooldownUntil = 0;
                     goal = null;
                     demoAt = lastFrame = 0;
                     clearEvents();
@@ -96,6 +141,13 @@ public final class TogetherHud {
                                 literal("atdhud")
                                         .then(Trailer.command())
                                         .then(literal("menu").executes(c -> TeamScreen.preview()))
+                                        .then(
+                                                literal("heraldry")
+                                                        .executes(
+                                                                c ->
+                                                                        TeamScreen.preview(
+                                                                                HeraldryScreen
+                                                                                        ::new)))
                                         .then(
                                                 literal("ranking")
                                                         .executes(
@@ -216,6 +268,11 @@ public final class TogetherHud {
     }
 
     private static void receive(TogetherHudPayload msg) {
+        // Receive the duration once. Client and server wall clocks need not agree.
+        if (msg.kind().equals("team_cooldown")) {
+            cooldownUntil = now() + msg.total();
+            return;
+        }
         if (!msg.kind().equals("progress")) {
             if (Trailer.active()) return;
             if (demoAt != 0) stopDemo();
@@ -296,6 +353,7 @@ public final class TogetherHud {
                         && demoAt == 0
                         && !Trailer.active();
         team = msg.team();
+        if (!team.isEmpty()) cooldownUntil = 0;
         count = msg.total();
         if (old == count && !gained && goal != null) return;
         previous = 0;
@@ -507,7 +565,7 @@ public final class TogetherHud {
         if (mc.player == null || mc.gui.screen() != null) return TOP_MARGIN;
         boolean effects = !mc.player.getActiveEffects().isEmpty();
         int top = Math.max(effects ? 56 : TOP_MARGIN, bossClearance(mc, width, 160));
-        if ((visible && count >= 0 || demoAt != 0) && !mc.getDebugOverlay().showDebugScreen()) {
+        if ((visible && count >= 0 || demoAt != 0) && !hudHidden(mc)) {
             float zoom = Math.min(scale / 100f, (width - 16) / 150f);
             if (right || width < 172 + 150 * zoom)
                 top =
@@ -516,7 +574,8 @@ public final class TogetherHud {
                                 Math.max(
                                                 right && effects ? 60 : TOP_MARGIN,
                                                 bossClearance(mc, width, 150 * zoom))
-                                        + Math.round(38 * zoom)
+                                        + Math.round(
+                                                (cardHeight(cooldownSeconds(now())) + 2) * zoom)
                                         + 4);
         }
         return top;
@@ -596,13 +655,18 @@ public final class TogetherHud {
         card.draw(g, font, (g.guiWidth() - width) / 2, y, width);
     }
 
+    private static boolean hudHidden(Minecraft mc) {
+        // showDebugScreen() also includes pinned entries such as FPS with F3 closed.
+        return mc.gui.hud.isHidden() || mc.debugEntries.isOverlayVisible();
+    }
+
     private static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof TeamScreen
+                || mc.gui.screen() instanceof HeraldryScreen
                 || mc.gui.screen() instanceof RankingScreen
                 || mc.player == null
-                || mc.gui.hud.isHidden()
-                || mc.getDebugOverlay().showDebugScreen()) return;
+                || hudHidden(mc)) return;
         long time = now();
         if (demoAt != 0) preview(time);
         boolean demo = demoAt != 0;
@@ -664,7 +728,15 @@ public final class TogetherHud {
                             }
                             : goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
             String left = demo || goal == null ? "" : " · ещё " + (next - count);
-            progressCard(g, font, demo ? "Foxes · демо" : label, score, fill, hint, left);
+            progressCard(
+                    g,
+                    font,
+                    demo ? "Foxes · демо" : label,
+                    score,
+                    fill,
+                    hint,
+                    left,
+                    cooldownSeconds(time));
             pose.popMatrix();
         }
         if (awardAt != 0 && time - awardAt < 3100) {
@@ -683,9 +755,54 @@ public final class TogetherHud {
             float value,
             String hint,
             String suffix) {
-        panel(g, 0, 0, 150, 36);
+        progressCard(g, font, label, score, value, hint, suffix, 0);
+    }
+
+    private static int cooldownSeconds(long time) {
+        if (demoAt != 0 || !team.isEmpty() || cooldownUntil == 0 || time >= cooldownUntil) return 0;
+        return (int) Math.ceilDiv(cooldownUntil - time, 1000L);
+    }
+
+    private static int cardHeight(int seconds) {
+        return CARD_HEIGHT + (seconds > 0 ? COOLDOWN_HEIGHT : 0);
+    }
+
+    private static String clock(int seconds) {
+        int minutes = seconds / 60, remainder = seconds % 60;
+        return (minutes < 10 ? "0" : "") + minutes + ":" + (remainder < 10 ? "0" : "") + remainder;
+    }
+
+    private static void cooldownRow(GuiGraphicsExtractor g, Font font, int seconds) {
+        int y = CARD_HEIGHT;
+        g.fill(5, y - 2, 145, y - 1, 0xff58483c);
+        // Pixel hourglass
+        g.fill(8, y + 1, 17, y + 2, GOLD);
+        g.fill(8, y + 10, 17, y + 11, GOLD);
+        for (int i = 0; i < 4; i++) {
+            g.fill(9 + i, y + 2 + i, 16 - i, y + 3 + i, i == 0 ? MUTED : GOLD);
+            g.fill(9 + i, y + 9 - i, 16 - i, y + 10 - i, i < 2 ? GOLD : 0xff84603e);
+        }
+        String timer = clock(seconds);
+        int timerX = 144 - font.width(timer);
+        g.text(font, fit(font, "Смена команды", timerX - 27), 22, y + 2, MUTED, false);
+        g.text(font, timer, timerX, y + 2, GOLD, false);
+    }
+
+    private static void progressCard(
+            GuiGraphicsExtractor g,
+            Font font,
+            String label,
+            String score,
+            float value,
+            String hint,
+            String suffix,
+            int seconds) {
+        panel(g, 0, 0, 150, cardHeight(seconds));
+        if (seconds > 0) cooldownRow(g, font, seconds);
         TeamArt.frame(g, 4, 6, 24, 25, 0xffbc864c);
-        fox(g, 8, 10);
+        if (currentCrest != null && !team.isEmpty() && demoAt == 0 && !Trailer.active())
+            HeraldryArt.draw(g, crestPixels(), 6, 8, 1);
+        else fox(g, 8, 10);
         int scoreX = 144 - font.width(score);
         g.text(font, fit(font, label, scoreX - 35), 31, 5, GOLD, false);
         g.text(font, score, scoreX, 5, TEXT, false);

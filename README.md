@@ -21,11 +21,12 @@ Teammates can split the work on a single advancement. If you need to visit sever
 Press **K** to open the team menu. It shows your score, your next ability, and how many more advancements you need to unlock it. You can rebind the key in Controls.
 
 - **Play solo or create a team.** Choose a name with 1–5 letters from A to Z, such as `Foxes`.
+- **Design a team crest.** Leaders can open **K → Manage → Crest** to choose a shield shape, a pattern, one of 48 symbols, and a color for each layer. The crest appears in the team menu and on every member’s HUD. You can preview all seven frames. Your team score determines which one appears in play.
 - **Invite friends** from the team menu. Invitations expire after five minutes. A new invitation can replace a pending one after 10 seconds. Open the team menu or run `/together info` to review it.
 - **Track your progress** on the HUD. Notifications announce new abilities as you unlock them. Your team sees a milestone animation. Other players see a short chat summary. Solo milestones stay private.
 
 > [!IMPORTANT]
-> A new team starts with its founder’s progress. **Joining an existing team replaces your personal advancement progress with the team’s.** If you leave or get kicked, your progress on shared advancements resets and you must wait one hour before creating or joining a team.
+> A new team starts with its founder’s progress. **Joining an existing team replaces your personal advancement progress with the team’s.** If you leave or get kicked, your progress on shared advancements resets and you must wait one hour before creating or joining a team. The HUD shows the remaining time, including after you reconnect.
 
 Each completed advancement adds one point to the team score. Only the player who completes the final criterion receives the reward. Switching teams does not let a player claim the same reward twice.
 

@@ -7,6 +7,7 @@ import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.TeamRequest.Action;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
+import com.diskree.achievetodo.together.Crest;
 import com.diskree.achievetodo.together.Team;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -200,6 +201,15 @@ final class TeamScreen extends Screen {
         sent = action;
         ClientPlayNetworking.send(
                 new TeamRequest(pending, action, joined() ? view.teamId() : "", value));
+    }
+
+    void saveCrest(Crest crest) {
+        send(Action.CREST, crest.encode());
+    }
+
+    private void drawCrest(GuiGraphicsExtractor g, int x, int y) {
+        if (preview || !hasCrest(view.teamId())) fox(g, x + 2, y + 2);
+        else HeraldryArt.draw(g, crestPixels(), x, y, 1);
     }
 
     private boolean changing() {
@@ -430,7 +440,23 @@ final class TeamScreen extends Screen {
             }
             case MANAGE -> {
                 if (leader()) {
-                    button(18, 131, 130, "Переименовать", true, () -> navigate(Page.RENAME));
+                    button(15, 131, 91, "Переименовать", true, () -> navigate(Page.RENAME));
+                    button(
+                            108,
+                            131,
+                            43,
+                            "Герб",
+                            false,
+                            () -> {
+                                if (preview) minecraft.gui.setScreen(new HeraldryScreen());
+                                else if (hasCrest(view.teamId()))
+                                    minecraft.gui.setScreen(
+                                            new HeraldryScreen(this, view.name(), currentCrest()));
+                                else {
+                                    status = "Герб пока недоступен";
+                                    color = RED;
+                                }
+                            });
                     int row = 0;
                     for (var p : view.members())
                         if (!self(p)) {
@@ -608,7 +634,7 @@ final class TeamScreen extends Screen {
         TeamArt.frame(g, 164, 52, 146, 116, LINE);
         g.centeredText(font, view.name(), 83, 63, GOLD);
         TeamArt.frame(g, 69, 79, 28, 28, 0xffbc864c);
-        fox(g, 75, 85);
+        drawCrest(g, 73, 82);
         g.centeredText(font, leader() ? "Вы лидер команды" : "Вы участник", 83, 114, TEXT);
         if (!leader()) {
             g.centeredText(font, "Состав меняет лидер", 83, 137, MUTED);
@@ -680,7 +706,7 @@ final class TeamScreen extends Screen {
 
     private void header(GuiGraphicsExtractor g) {
         TeamArt.frame(g, 12, 10, 28, 28, 0xffbc864c);
-        if (joined()) fox(g, 18, 16);
+        if (joined()) drawCrest(g, 16, 13);
         else if (minecraft.player != null)
             PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 18, 16, 16);
         g.text(font, heading(), 48, 13, GOLD, false);

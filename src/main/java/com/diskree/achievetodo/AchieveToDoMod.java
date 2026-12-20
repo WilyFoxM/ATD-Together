@@ -3,8 +3,8 @@ package com.diskree.achievetodo;
 import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.ability.DimensionType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
-import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.DemystifyAbilityPayload;
+import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.s2c.*;
 import com.diskree.achievetodo.server.AchieveToDoServer;
 import net.fabricmc.api.ModInitializer;
@@ -50,24 +50,22 @@ public class AchieveToDoMod implements ModInitializer {
         return Identifier.fromNamespaceAndPath(BuildConfig.MOD_ID, path);
     }
 
-    public static boolean isAbilityLocked(@Nullable Player player, @Nullable AbilityType abilityType) {
+    public static boolean isAbilityLocked(
+            @Nullable Player player, @Nullable AbilityType abilityType) {
         return isAbilityLocked(player, abilityType, false);
     }
 
     public static boolean isAbilityLocked(
-        @Nullable Player player,
-        @Nullable AbilityType abilityType,
-        boolean checkOnly
-    ) {
+            @Nullable Player player, @Nullable AbilityType abilityType, boolean checkOnly) {
         if (player == null || abilityType == null) {
             return false;
         }
         if (player.level().isClientSide()) {
             return AchieveToDoClient.isAbilityLocked(abilityType, checkOnly);
         }
-        return player instanceof ServerPlayer serverPlayer &&
-            server != null &&
-            server.isAbilityLocked(serverPlayer, abilityType, checkOnly);
+        return player instanceof ServerPlayer serverPlayer
+                && server != null
+                && server.isAbilityLocked(serverPlayer, abilityType, checkOnly);
     }
 
     public static boolean isTargetInLockedLandmark(@Nullable Player actor, @NotNull Entity target) {
@@ -75,22 +73,17 @@ public class AchieveToDoMod implements ModInitializer {
     }
 
     public static boolean isTargetInLockedLandmark(@NotNull UseOnContext context) {
-        return isTargetInLockedLandmark(context.getPlayer(), context.getLevel(), context.getClickedPos());
+        return isTargetInLockedLandmark(
+                context.getPlayer(), context.getLevel(), context.getClickedPos());
     }
 
     public static boolean isTargetInLockedLandmark(
-        @Nullable Player actor,
-        @NotNull Level targetWorld,
-        @NotNull BlockPos targetBlockPos
-    ) {
+            @Nullable Player actor, @NotNull Level targetWorld, @NotNull BlockPos targetBlockPos) {
         return isTargetInLockedLandmark(actor, targetWorld, new AABB(targetBlockPos));
     }
 
     public static boolean isTargetInLockedLandmark(
-        @Nullable Player actor,
-        @NotNull Level targetWorld,
-        @NotNull AABB targetBox
-    ) {
+            @Nullable Player actor, @NotNull Level targetWorld, @NotNull AABB targetBox) {
         if (actor == null) {
             return false;
         }
@@ -109,44 +102,38 @@ public class AchieveToDoMod implements ModInitializer {
 
     private static void registerPayloads() {
         PayloadTypeRegistry.serverboundPlay().register(TeamRequest.ID, TeamRequest.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CrestView.ID, CrestView.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeamView.ID, TeamView.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(TogetherHudPayload.ID, TogetherHudPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(
-            DemystifyAbilityPayload.ID,
-            DemystifyAbilityPayload.CODEC
-        );
+        PayloadTypeRegistry.clientboundPlay()
+                .register(TogetherHudPayload.ID, TogetherHudPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay()
+                .register(DemystifyAbilityPayload.ID, DemystifyAbilityPayload.CODEC);
 
-        PayloadTypeRegistry.clientboundPlay().register(
-            SyncAbilitiesConfigurationPayload.ID,
-            SyncAbilitiesConfigurationPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            SyncObtainedAdvancementsCountPayload.ID,
-            SyncObtainedAdvancementsCountPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            LandmarksLockedStatusChangedPayload.ID,
-            LandmarksLockedStatusChangedPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            LandmarkTypesUnlockedPayload.ID,
-            LandmarkTypesUnlockedPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            LockedLandmarkResizedPayload.ID,
-            LockedLandmarkResizedPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            ScoreProgressChangedPayload.ID,
-            ScoreProgressChangedPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            StatisticsDataProgressChangedPayload.ID,
-            StatisticsDataProgressChangedPayload.CODEC
-        );
-        PayloadTypeRegistry.clientboundPlay().register(
-            CheckTargetInLockedLandmarkPayload.ID,
-            CheckTargetInLockedLandmarkPayload.CODEC
-        );
+        PayloadTypeRegistry.clientboundPlay()
+                .register(
+                        SyncAbilitiesConfigurationPayload.ID,
+                        SyncAbilitiesConfigurationPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(
+                        SyncObtainedAdvancementsCountPayload.ID,
+                        SyncObtainedAdvancementsCountPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(
+                        LandmarksLockedStatusChangedPayload.ID,
+                        LandmarksLockedStatusChangedPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(LandmarkTypesUnlockedPayload.ID, LandmarkTypesUnlockedPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(LockedLandmarkResizedPayload.ID, LockedLandmarkResizedPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(ScoreProgressChangedPayload.ID, ScoreProgressChangedPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(
+                        StatisticsDataProgressChangedPayload.ID,
+                        StatisticsDataProgressChangedPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay()
+                .register(
+                        CheckTargetInLockedLandmarkPayload.ID,
+                        CheckTargetInLockedLandmarkPayload.CODEC);
     }
 }

@@ -37,6 +37,21 @@ final class TeamMenu {
         var server = p.level().getServer();
         String value = request.value();
         return switch (action) {
+            case CREST -> {
+                if (team == null || !actor.equals(team.leader()))
+                    yield TeamService.Result.fail("Только лидер может менять герб.");
+                Crest crest = Crest.decode(value);
+                if (crest == null) yield TeamService.Result.fail("Некорректный герб.");
+                if (!crest.equals(team.crest())) {
+                    team.setCrest(crest);
+                    teams().markDirty();
+                    for (var id : team.members()) {
+                        var member = server.getPlayerList().getPlayer(id);
+                        if (member != null) Together.syncCrest(member, team);
+                    }
+                }
+                yield TeamService.Result.ok(Palette.text("Герб сохранён."));
+            }
             case CREATE -> TeamService.create(value, p);
             case ACCEPT -> TeamCommands.accept(p, value);
             case DECLINE -> TeamCommands.decline(p, value);

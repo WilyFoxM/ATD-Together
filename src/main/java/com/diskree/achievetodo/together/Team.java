@@ -9,24 +9,41 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A team and its shared advancement progress.
- * The team's progress is the source of truth; members' advancements mirror it.
+ * A team and its shared advancement progress. The team's progress is the source of truth; members'
+ * advancements mirror it.
  */
 public final class Team {
-	public static final int MAX_MEMBERS = 4;
+    public static final int MAX_MEMBERS = 4;
 
-	// Only immutable data crosses the boundary to the file writer.
-	record Data(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress, int milestone) {}
+    // Only immutable data crosses the boundary to the file writer.
+    record Data(
+            UUID id,
+            String name,
+            UUID leader,
+            List<UUID> members,
+            Map<String, Set<String>> progress,
+            int milestone,
+            String crest) {}
 
-	private Map<String, Set<String>> savedProgress;
+    private Map<String, Set<String>> savedProgress;
 
-	Data snapshot() {
-		if (savedProgress == null) savedProgress = Map.copyOf(progress);
-		return new Data(id, name, leader, List.copyOf(members), savedProgress, milestone);
-	}
+    Data snapshot() {
+        if (savedProgress == null) savedProgress = Map.copyOf(progress);
+        return new Data(
+                id, name, leader, List.copyOf(members), savedProgress, milestone, crest.encode());
+    }
 
     // A team may lose criteria and cross the same threshold again, even after a restart.
     private int milestone;
+    private Crest crest;
+
+    public Crest crest() {
+        return crest;
+    }
+
+    void setCrest(Crest crest) {
+        this.crest = crest;
+    }
 
     public static int milestoneAt(int count) {
         return count < 100 ? 0 : count < 250 ? 100 : Math.min(1250, count / 250 * 250);
@@ -38,114 +55,127 @@ public final class Team {
         return true;
     }
 
-	private final UUID id;
-	private String name;
-	private UUID leader;
-	/** Members in join order: the first one is the oldest. */
-	private final List<UUID> members;
-	/** Advancement id -> obtained criteria. */
-	private final Map<String, Set<String>> progress = new HashMap<>();
+    private final UUID id;
+    private String name;
+    private UUID leader;
 
-	public Team(UUID id, String name, UUID leader, List<UUID> members, Map<String, Set<String>> progress) {
-		this.id = id;
-		this.name = name;
-		this.leader = leader;
-		this.members = new ArrayList<>(members);
-		progress.forEach((adv, criteria) -> this.progress.put(adv, Set.copyOf(criteria)));
-	}
+    /** Members in join order: the first one is the oldest. */
+    private final List<UUID> members;
 
-	public static Team create(String name, UUID founder) {
-		return new Team(UUID.randomUUID(), name, founder, List.of(founder), Map.of());
-	}
+    /** Advancement id -> obtained criteria. */
+    private final Map<String, Set<String>> progress = new HashMap<>();
 
-	public UUID id() {
-		return id;
-	}
+    public Team(
+            UUID id,
+            String name,
+            UUID leader,
+            List<UUID> members,
+            Map<String, Set<String>> progress) {
+        this.id = id;
+        this.crest = Crest.initial(id);
+        this.name = name;
+        this.leader = leader;
+        this.members = new ArrayList<>(members);
+        progress.forEach((adv, criteria) -> this.progress.put(adv, Set.copyOf(criteria)));
+    }
 
-	public String name() {
-		return name;
-	}
+    public static Team create(String name, UUID founder) {
+        return new Team(UUID.randomUUID(), name, founder, List.of(founder), Map.of());
+    }
 
-	void rename(String name) {
-		this.name = name;
-	}
+    public UUID id() {
+        return id;
+    }
 
-	public UUID leader() {
-		return leader;
-	}
+    public String name() {
+        return name;
+    }
 
-	void setLeader(UUID leader) {
-		this.leader = leader;
-	}
+    void rename(String name) {
+        this.name = name;
+    }
 
-	public List<UUID> members() {
-		return List.copyOf(members);
-	}
+    public UUID leader() {
+        return leader;
+    }
 
-	public boolean isMember(UUID player) {
-		return members.contains(player);
-	}
+    void setLeader(UUID leader) {
+        this.leader = leader;
+    }
 
-	public boolean isFull() {
-		return members.size() >= MAX_MEMBERS;
-	}
+    public List<UUID> members() {
+        return List.copyOf(members);
+    }
 
-	void addMember(UUID player) {
-		if (!members.contains(player)) {
-			members.add(player);
-		}
-	}
+    public boolean isMember(UUID player) {
+        return members.contains(player);
+    }
 
-	void removeMember(UUID player) {
-		members.remove(player);
-		if (player.equals(leader) && !members.isEmpty()) {
-			leader = members.getFirst();
-		}
-	}
+    public boolean isFull() {
+        return members.size() >= MAX_MEMBERS;
+    }
 
-	public Map<String, Set<String>> progress() {
-		return java.util.Collections.unmodifiableMap(progress);
-	}
+    void addMember(UUID player) {
+        if (!members.contains(player)) {
+            members.add(player);
+        }
+    }
 
-	/** @return true if the criterion was not obtained by the team before. */
-	public boolean grant(String advancement, String criterion) {
-		Set<String> previous = criteria(advancement);
-		if (previous.contains(criterion)) return false;
-		var next = new LinkedHashSet<>(previous);
-		next.add(criterion);
-		progress.put(advancement, Set.copyOf(next));
-		savedProgress = null;
-		return true;
-	}
+    void removeMember(UUID player) {
+        members.remove(player);
+        if (player.equals(leader) && !members.isEmpty()) {
+            leader = members.getFirst();
+        }
+    }
 
-	/** @return true if the team had the criterion. */
-	public boolean revoke(String advancement, String criterion) {
-		Set<String> criteria = progress.get(advancement);
-		if (criteria == null || !criteria.contains(criterion)) {
-			return false;
-		}
-		savedProgress = null;
-		if (criteria.size() == 1) {
-			progress.remove(advancement);
-		} else {
-			var next = new LinkedHashSet<>(criteria);
-			next.remove(criterion);
-			progress.put(advancement, Set.copyOf(next));
-		}
-		return true;
-	}
+    public Map<String, Set<String>> progress() {
+        return java.util.Collections.unmodifiableMap(progress);
+    }
 
-	public Set<String> criteria(String advancement) {
-		return progress.getOrDefault(advancement, Set.of());
-	}
+    /**
+     * @return true if the criterion was not obtained by the team before.
+     */
+    public boolean grant(String advancement, String criterion) {
+        Set<String> previous = criteria(advancement);
+        if (previous.contains(criterion)) return false;
+        var next = new LinkedHashSet<>(previous);
+        next.add(criterion);
+        progress.put(advancement, Set.copyOf(next));
+        savedProgress = null;
+        return true;
+    }
 
-	void replaceProgress(Map<String, Set<String>> newProgress) {
-		savedProgress = null;
-		progress.clear();
-		newProgress.forEach((adv, criteria) -> {
-			if (!criteria.isEmpty()) {
-				progress.put(adv, Set.copyOf(criteria));
-			}
-		});
-	}
+    /**
+     * @return true if the team had the criterion.
+     */
+    public boolean revoke(String advancement, String criterion) {
+        Set<String> criteria = progress.get(advancement);
+        if (criteria == null || !criteria.contains(criterion)) {
+            return false;
+        }
+        savedProgress = null;
+        if (criteria.size() == 1) {
+            progress.remove(advancement);
+        } else {
+            var next = new LinkedHashSet<>(criteria);
+            next.remove(criterion);
+            progress.put(advancement, Set.copyOf(next));
+        }
+        return true;
+    }
+
+    public Set<String> criteria(String advancement) {
+        return progress.getOrDefault(advancement, Set.of());
+    }
+
+    void replaceProgress(Map<String, Set<String>> newProgress) {
+        savedProgress = null;
+        progress.clear();
+        newProgress.forEach(
+                (adv, criteria) -> {
+                    if (!criteria.isEmpty()) {
+                        progress.put(adv, Set.copyOf(criteria));
+                    }
+                });
+    }
 }

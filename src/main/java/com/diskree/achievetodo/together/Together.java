@@ -1,6 +1,7 @@
 package com.diskree.achievetodo.together;
 
 import com.diskree.achievetodo.AchieveToDoMod;
+import com.diskree.achievetodo.networking.s2c.CrestView;
 import com.diskree.achievetodo.networking.s2c.TogetherHudPayload;
 import java.util.*;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -133,20 +134,52 @@ public final class Together {
         dirty.add(p.getUUID());
     }
 
+    static void syncTeamCooldown(ServerPlayer player) {
+        long remaining =
+                store.cooldowns.getOrDefault(player.getUUID(), 0L) - System.currentTimeMillis();
+        if (remaining > 0) {
+            send(
+                    player,
+                    new TogetherHudPayload(
+                            "team_cooldown",
+                            "",
+                            "",
+                            Component.empty(),
+                            0,
+                            Math.clamp(remaining, 0, Integer.MAX_VALUE)));
+        }
+    }
+
     public static void join(ServerPlayer p) {
         String name = p.getScoreboardName();
         if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name)))
             store.markDirty();
         TeamService.onJoin(p);
+        syncTeamCooldown(p);
         dirty.remove(p.getUUID());
         bursts.remove(p.getUUID());
         refresh(p);
         event.join(p);
     }
 
+    private static final Map<UUID, UUID> crestTeams = new HashMap<>();
+
+    static void syncCrest(ServerPlayer p, Team team) {
+        if (team == null) {
+            crestTeams.remove(p.getUUID());
+            ServerPlayNetworking.send(p, new CrestView("", ""));
+        } else {
+            crestTeams.put(p.getUUID(), team.id());
+            ServerPlayNetworking.send(
+                    p, new CrestView(team.id().toString(), team.crest().encode()));
+        }
+    }
+
     private static void refresh(ServerPlayer p) {
         var server = p.level().getServer();
         Team team = store.teamOf(p.getUUID());
+        if (!java.util.Objects.equals(crestTeams.get(p.getUUID()), team == null ? null : team.id()))
+            syncCrest(p, team);
         int count = 0;
         if (team != null) {
             count = AdvancementSync.completedCount(server, team);
@@ -161,6 +194,8 @@ public final class Together {
                 team == null ? p.getScoreboardName() : team.name(),
                 team == null,
                 count)) store.markDirty();
+        // Ability announcements resolve the display name immediately, including the team score.
+        updateNameTag(p, team, count);
         boolean unlocked = AchieveToDoMod.getServer().setObtainedCount(p, count);
         Burst burst = bursts.remove(p.getUUID());
         if (burst != null && unlocked) sparkle(p, team);
@@ -189,7 +224,10 @@ public final class Together {
                         burst == null ? Component.empty() : burst.title,
                         burst == null ? 0 : burst.size,
                         count));
-        var board = server.getScoreboard();
+    }
+
+    private static void updateNameTag(ServerPlayer p, Team team, int count) {
+        var board = p.level().getServer().getScoreboard();
         String key = "atdt_" + (team == null ? p.getUUID() : team.id()).toString().substring(0, 11);
         var display = board.getPlayerTeam(key);
         if (display == null) {
@@ -221,7 +259,10 @@ public final class Together {
                 });
         ServerLifecycleEvents.SERVER_STARTED.register(s -> event.start());
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> event.disconnect(handler.player));
+                (handler, server) -> {
+                    crestTeams.remove(handler.player.getUUID());
+                    event.disconnect(handler.player);
+                });
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register(
                 (old, player, alive) -> {
                     event.disconnect(old);
@@ -238,6 +279,7 @@ public final class Together {
                     event = null;
                     store = null;
                     dirty.clear();
+                    crestTeams.clear();
                     bursts.clear();
                     milestones.clear();
                     TeamCommands.clear();

@@ -175,6 +175,7 @@ public final class TeamService {
         ServerPlayer online = server.getPlayerList().getPlayer(player);
         if (online != null) {
             AdvancementSync.mirror(online, null);
+            Together.syncTeamCooldown(online);
         } else {
             Together.teams().addPendingReset(player);
         }
