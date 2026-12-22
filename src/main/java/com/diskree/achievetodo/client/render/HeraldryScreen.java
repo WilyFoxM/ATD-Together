@@ -86,7 +86,7 @@ final class HeraldryScreen extends Screen {
         "Чёрный"
     };
     private static final String[] FRAMES = {
-        "Дерево", "Медь", "Железо", "Золото", "Алмаз", "Незерит", "Звёздная"
+        "Дерево", "Медь", "Железо", "Золото", "Алмаз", "Незерит", "Звёздная", "Серафим"
     };
 
     private static final int[][] PALETTES = {
@@ -132,7 +132,7 @@ final class HeraldryScreen extends Screen {
     }
 
     static int tierFor(int score) {
-        return Crest.tierFor(score);
+        return hasSeraph() ? Crest.SERAPH : Crest.tierFor(score);
     }
 
     @Override
@@ -177,8 +177,21 @@ final class HeraldryScreen extends Screen {
         return false;
     }
 
+    private boolean seraphVisible;
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (parent != null && seraphVisible != hasSeraph()) {
+            tier = tierFor(progressCount());
+            rebuildWidgets();
+        }
+    }
+
     @Override
     protected void init() {
+        seraphVisible = parent != null && hasSeraph();
+        if (tier == Crest.SERAPH && !seraphVisible) tier = Crest.tierFor(progressCount());
         scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 10f) / HEIGHT));
         left = (width - Math.round(scale * WIDTH)) / 2;
         top = (height - Math.round(scale * HEIGHT)) / 2;
@@ -250,10 +263,11 @@ final class HeraldryScreen extends Screen {
                                 }
                             });
         }
-        for (int i = 0; i < 7; i++) {
+        int frames = seraphVisible ? FRAMES.length : Crest.SERAPH;
+        for (int i = 0; i < frames; i++) {
             int index = i;
             tile(
-                    18 + i * 18,
+                    seraphVisible ? 16 + i * 16 : 18 + i * 18,
                     178,
                     16,
                     18,
@@ -413,7 +427,7 @@ final class HeraldryScreen extends Screen {
             g.fill(13, 124 + i * 8, 147, 132 + i * 8, shade(0xff241e2a, 3 * i));
         draw(g, pixels, 30, 64, 5);
         long age = (System.nanoTime() - changed) / 1000000;
-        if (tier == 6 || age < 430) {
+        if (tier >= 6 || age < 430) {
             int phase = (int) (age / 140 % 4);
             TeamArt.diamond(g, 22, 82 + phase, METALS[tier]);
             TeamArt.diamond(g, 137, 142 - phase, TEXT);
@@ -422,7 +436,9 @@ final class HeraldryScreen extends Screen {
         g.centeredText(font, "Рамка · " + FRAMES[tier], 80, 204, METALS[tier]);
         g.centeredText(
                 font,
-                tier == 0 ? "С начала игры" : Crest.threshold(tier) + " достижений",
+                tier == Crest.SERAPH
+                        ? "Три хранителя"
+                        : tier == 0 ? "С начала игры" : Crest.threshold(tier) + " достижений",
                 80,
                 219,
                 TEXT);

@@ -1,5 +1,6 @@
 package com.diskree.achievetodo.client.render;
 
+import com.diskree.achievetodo.together.Crest;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class HeraldryArt {
@@ -10,7 +11,14 @@ final class HeraldryArt {
                 0xff25202d
     };
     static final int[] METALS = {
-        0xffb58050, 0xffe08054, 0xffc5ced4, 0xffffbd48, 0xff5be7dd, 0xff98849f, 0xffd586ff
+        0xffb58050,
+        0xffe08054,
+        0xffc5ced4,
+        0xffffbd48,
+        0xff5be7dd,
+        0xff98849f,
+        0xffd586ff,
+        0xff92f5ff
     };
     // Each row gives the inset on each side of the twenty-pixel silhouette.
     private static final String[] SHAPES = {
@@ -642,6 +650,11 @@ final class HeraldryArt {
                 int color;
                 int u = x - 5, v = y - 4;
                 if (edge == 1) color = 0xff17121e;
+                else if (edge == 2 && tier == Crest.SERAPH)
+                    color =
+                            y < 4
+                                    ? 0xffffda82
+                                    : y < 10 ? 0xfff0ffff : y < 15 ? 0xff92f5ff : 0xffbb95ff;
                 else if (edge == 2)
                     color =
                             shade(
@@ -665,7 +678,33 @@ final class HeraldryArt {
                                     (x < 10 ? 6 : -8) - (edge == 3 ? 36 : 0));
                 pixels[y * 20 + x] = color;
             }
+        if (tier == Crest.SERAPH) adorn(pixels);
         return pixels;
+    }
+
+    // Mirror one wing and half of the halo across the shield's centre.
+    private static final String[] SERAPH = {
+        "......#ggw", ".....#g##g", "......#ggw", "#......###",
+        "w#........", "gw#.......", "#cw#......", "w#cw#.....",
+        "gw#c#.....", "#cw#g.....", "w#cw#.....", "gw#c#.....",
+        "#cw#g.....", ".#cw#.....", "..#vg.....", "...#vg....",
+        "....#vg..#", ".....##.gc", ".......#gw", "........#c"
+    };
+
+    private static void adorn(int[] pixels) {
+        for (int y = 0; y < 20; y++)
+            for (int x = 0; x < 10; x++) {
+                int color =
+                        switch (SERAPH[y].charAt(x)) {
+                            case '#' -> 0xff261d39;
+                            case 'w' -> 0xfffffff1;
+                            case 'g' -> 0xffffc45b;
+                            case 'c' -> 0xff72eaff;
+                            case 'v' -> 0xffb090fa;
+                            default -> 0;
+                        };
+                if (color != 0) pixels[y * 20 + x] = pixels[y * 20 + 19 - x] = color;
+            }
     }
 
     static void draw(GuiGraphicsExtractor g, int[] pixels, int left, int top, int size) {

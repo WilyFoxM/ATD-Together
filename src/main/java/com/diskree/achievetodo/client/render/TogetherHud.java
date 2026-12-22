@@ -67,17 +67,31 @@ public final class TogetherHud {
         return System.nanoTime() / 1_000_000L;
     }
 
-    private static String crestTeam = "";
+    private static java.util.UUID crestTeam;
     private static Crest currentCrest;
     private static int[] cachedPixels;
     private static int cachedTier;
 
     static boolean hasCrest(String id) {
-        return currentCrest != null && crestTeam.equals(id);
+        return currentCrest != null && crestTeam != null && crestTeam.toString().equals(id);
     }
 
     static Crest currentCrest() {
         return currentCrest;
+    }
+
+    static boolean hasSeraph() {
+        return currentCrest != null && BadgeBook.seraph(crestTeam);
+    }
+
+    private static void receiveBadge(TeamBadge data) {
+        boolean earned =
+                data.tier() == Crest.SERAPH
+                        && data.id().equals(crestTeam)
+                        && BadgeBook.ranked(crestTeam) != null
+                        && !hasSeraph();
+        BadgeBook.update(data);
+        if (earned) frameAt = now();
     }
 
     static int[] crestPixels() {
@@ -96,12 +110,16 @@ public final class TogetherHud {
                         ctx.client()
                                 .execute(
                                         () -> {
-                                            crestTeam = msg.teamId();
+                                            crestTeam =
+                                                    msg.teamId().isEmpty()
+                                                            ? null
+                                                            : java.util.UUID.fromString(
+                                                                    msg.teamId());
                                             currentCrest = Crest.decode(msg.design());
                                             cachedPixels = null;
                                         }));
         ClientPlayNetworking.registerGlobalReceiver(
-                TeamBadge.ID, (msg, ctx) -> ctx.client().execute(() -> BadgeBook.update(msg)));
+                TeamBadge.ID, (msg, ctx) -> ctx.client().execute(() -> receiveBadge(msg)));
         ClientPlayNetworking.registerGlobalReceiver(
                 EventCue.ID, (msg, ctx) -> ctx.client().execute(() -> EventCeremony.show(msg)));
         ShrineEffects.register();
@@ -132,7 +150,7 @@ public final class TogetherHud {
                     BadgeBook.clear();
                     currentCrest = null;
                     cachedPixels = null;
-                    crestTeam = "";
+                    crestTeam = null;
                     team = "";
                     cooldownUntil = safeguardUntil = 0;
                     goal = null;
@@ -436,7 +454,7 @@ public final class TogetherHud {
         }
         if (!team.isEmpty()) {
             award(msg.actor(), msg.title(), msg.earned());
-            if (Crest.tierFor(count) > Crest.tierFor(old)) frameAt = now();
+            if (!hasSeraph() && Crest.tierFor(count) > Crest.tierFor(old)) frameAt = now();
         }
         if (opened != null) unlock(opened, n);
         if (team.isEmpty()) {
@@ -911,7 +929,7 @@ public final class TogetherHud {
                 && !team.isEmpty()
                 && demoAt == 0
                 && !Trailer.active()) {
-            int tint = HeraldryArt.METALS[Crest.tierFor(count)];
+            int tint = HeraldryArt.METALS[HeraldryScreen.tierFor(count)];
             int distance = 10 + (int) (age / 400);
             for (int i = 0; i < 4; i++) {
                 double angle = i * Math.PI / 2 + age * .003;

@@ -9,6 +9,9 @@ public record Crest(
     public static final int SYMBOLS = 48;
     private static final int[] POINTS = {0, 100, 250, 500, 750, 1000, 1500};
 
+    /** Cosmetic reward beyond the ordinary score ladder. */
+    public static final int SERAPH = POINTS.length;
+
     public static int tierFor(int score) {
         int i = 0;
         while (i + 1 < POINTS.length && score >= POINTS[i + 1]) i++;

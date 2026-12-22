@@ -1,5 +1,6 @@
 package com.diskree.achievetodo.together;
 
+import com.diskree.achievetodo.AchieveToDoMod;
 import com.diskree.achievetodo.BuildConfig;
 import com.diskree.achievetodo.ability.generation.AbilityAdvancementsGenerator;
 import java.util.ArrayList;
@@ -26,6 +27,32 @@ import org.jspecify.annotations.Nullable;
  * Offline teammates are brought in line when they join ({@link #mirror}).
  */
 public final class AdvancementSync {
+    private static final Identifier GUARDIANS = AchieveToDoMod.getIdentifier("shrines/guardians");
+    private static final List<Identifier> JOURNEY =
+            List.of(
+                    AchieveToDoMod.getIdentifier("shrines/wind"),
+                    AchieveToDoMod.getIdentifier("shrines/guiding_star"),
+                    AchieveToDoMod.getIdentifier("shrines/angel"));
+
+    static int frameTier(MinecraftServer server, Team team, int score) {
+        var reward = server.getAdvancements().get(GUARDIANS);
+        return reward != null && isDone(team, reward) ? Crest.SERAPH : Crest.tierFor(score);
+    }
+
+    // Also called after mirroring on login for worlds that predate the final achievement.
+    static void completeJourney(ServerPlayer player) {
+        var manager = player.level().getServer().getAdvancements();
+        var reward = manager.get(GUARDIANS);
+        if (reward == null) return;
+        var progress = player.getAdvancements();
+        if (progress.getOrStartProgress(reward).isDone()) return;
+        for (var id : JOURNEY) {
+            var stage = manager.get(id);
+            if (stage == null || !progress.getOrStartProgress(stage).isDone()) return;
+        }
+        progress.award(reward, "visit");
+    }
+
     private static int silentDepth;
 
     private AdvancementSync() {}
@@ -92,6 +119,7 @@ public final class AdvancementSync {
         if (team == null) {
             if (player.getAdvancements().getOrStartProgress(holder).isDone()) {
                 Together.earned(player, player, holder.value().display().orElseThrow().title());
+                if (JOURNEY.contains(holder.id())) completeJourney(player);
             }
             return;
         }
@@ -113,6 +141,7 @@ public final class AdvancementSync {
             }
             Together.LOGGER.info(
                     "Team {} completed {} (by {})", team.name(), id, player.getName().getString());
+            if (JOURNEY.contains(holder.id())) completeJourney(player);
         }
     }
 

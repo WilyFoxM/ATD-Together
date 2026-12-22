@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 final class BadgeBook {
     private BadgeBook() {}
 
-    private record Badge(String name, int[] pixels) {}
+    private record Badge(String name, int tier, int[] pixels) {}
 
     private static final Map<UUID, Badge> byId = new HashMap<>();
     private static final Map<String, Badge> byName = new HashMap<>();
@@ -22,7 +22,7 @@ final class BadgeBook {
         if (data.name().isEmpty()) return;
         var crest = Crest.decode(data.design());
         if (crest == null || data.tier() < 0 || data.tier() >= HeraldryArt.METALS.length) return;
-        var badge = new Badge(data.name(), pixels(crest, data.tier()));
+        var badge = new Badge(data.name(), data.tier(), pixels(crest, data.tier()));
         byId.put(data.id(), badge);
         byName.put(data.name(), badge);
     }
@@ -37,6 +37,11 @@ final class BadgeBook {
     static void clear() {
         byId.clear();
         byName.clear();
+    }
+
+    static boolean seraph(UUID team) {
+        var badge = byId.get(team);
+        return badge != null && badge.tier() == Crest.SERAPH;
     }
 
     static int[] named(String name) {

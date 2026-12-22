@@ -21,7 +21,7 @@ Teammates can split the work on a single advancement. If you need to visit sever
 Press **K** to open the team menu. It shows your score, your next ability, and how many more advancements you need to unlock it. You can rebind the key in Controls.
 
 - **Play solo or create a team.** Choose a name with 1–5 letters from A to Z, such as `Foxes`.
-- **Design a team crest.** Leaders can open **K → Manage → Crest** to choose a shield shape, a pattern, one of 48 symbols, and a color for each layer. Your crest appears in invitations, team notifications, the HUD, the player list, and the rankings. You can preview all seven frames. Your team score determines which one appears in play.
+- **Design a team crest.** Leaders can open **K → Manage → Crest** to choose a shield shape, a pattern, one of 48 symbols, and a color for each layer. Your crest appears in invitations, team notifications, the HUD, the player list, and the rankings. You can preview the seven standard frames. Your team score determines the standard frame you wear.
 - **Hold Tab** to see your teammates first, followed by other players grouped by score. Each row shows the player’s team, score, and connection quality. Servers with a custom player list header, footer, or scoreboard objective keep the standard list.
 - **Invite friends** from the team menu. Invitations expire after five minutes. A new invitation can replace a pending one after 10 seconds. Open the team menu or run `/together info` to review it.
 - **Track your progress** on the HUD. Your team sees advancement updates and ability unlocks without repeated announcements in public chat. When your team hits a milestone, you see an animation and other players get a short chat summary. Solo milestones stay private.

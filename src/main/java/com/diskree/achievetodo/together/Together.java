@@ -162,11 +162,13 @@ public final class Together {
         if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name)))
             store.markDirty();
         TeamService.onJoin(p);
-        for (var badge : badges.values()) ServerPlayNetworking.send(p, badge);
         syncTeamCooldown(p);
         dirty.remove(p.getUUID());
         bursts.remove(p.getUUID());
+        AdvancementSync.completeJourney(p);
         refresh(p);
+        // Refresh can upgrade the badge before the joining player is on the broadcast list.
+        for (var badge : badges.values()) ServerPlayNetworking.send(p, badge);
         event.join(p);
     }
 
@@ -178,7 +180,8 @@ public final class Together {
                         team.id(),
                         team.name(),
                         team.crest().encode(),
-                        Crest.tierFor(AdvancementSync.completedCount(server, team)));
+                        AdvancementSync.frameTier(
+                                server, team, AdvancementSync.completedCount(server, team)));
         if (!badge.equals(badges.put(team.id(), badge))) broadcastBadge(server, badge);
     }
 
@@ -214,7 +217,8 @@ public final class Together {
         if (team != null) {
             count = AdvancementSync.completedCount(server, team);
             var badge = badges.get(team.id());
-            if (badge == null || badge.tier() != Crest.tierFor(count)) publishBadge(server, team);
+            if (badge == null || badge.tier() != AdvancementSync.frameTier(server, team, count))
+                publishBadge(server, team);
         } else {
             for (var holder : server.getAdvancements().getAllAdvancements()) {
                 if (AdvancementSync.isSynced(holder)

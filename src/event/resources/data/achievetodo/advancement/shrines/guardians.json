@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:elytra"
+    },
+    "title": "Хранители древнего мира",
+    "description": "Призовите ветер Орла, зажгите звезду Грифона и найдите Ангела. Награда — рамка «Серафим».",
+    "frame": "challenge",
+    "hidden": true,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/angel"
+}
