@@ -152,6 +152,23 @@ final class TeamArt {
         }
     }
 
+    static void shield(GuiGraphicsExtractor g, int x, int y, boolean heart) {
+        int edge = 0xff9edbc8;
+        g.fill(x, y, x + 11, y + 7, edge);
+        g.fill(x + 1, y + 7, x + 10, y + 9, edge);
+        g.fill(x + 3, y + 9, x + 8, y + 10, edge);
+        g.fill(x + 5, y + 10, x + 6, y + 11, edge);
+        g.fill(x + 1, y + 1, x + 10, y + 7, 0xff22413d);
+        g.fill(x + 3, y + 7, x + 8, y + 8, 0xff22413d);
+        if (heart) {
+            g.fill(x + 3, y + 2, x + 5, y + 4, 0xffff8883);
+            g.fill(x + 6, y + 2, x + 8, y + 4, 0xffff8883);
+            g.fill(x + 3, y + 3, x + 8, y + 5, 0xffff7473);
+            g.fill(x + 4, y + 5, x + 7, y + 6, 0xffff7473);
+            g.fill(x + 5, y + 6, x + 6, y + 7, 0xffff7473);
+        } else g.fill(x + 5, y + 1, x + 9, y + 7, 0xff56897c);
+    }
+
     static void diamond(GuiGraphicsExtractor g, int x, int y, int color) {
         g.fill(x - 2, y, x + 3, y + 1, color);
         g.fill(x - 1, y - 1, x + 2, y + 2, color);

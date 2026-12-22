@@ -1,0 +1,76 @@
+{
+  "shrine.bell": {
+    "sounds": [
+      "achievetodo:shrine/bell"
+    ]
+  },
+  "shrine.ominous": {
+    "sounds": [
+      "achievetodo:shrine/ominous"
+    ]
+  },
+  "shrine.horror": {
+    "sounds": [
+      "achievetodo:shrine/horror"
+    ]
+  },
+  "shrine.boom": {
+    "sounds": [
+      "achievetodo:shrine/boom"
+    ]
+  },
+  "shrine.wind": {
+    "sounds": [
+      "achievetodo:shrine/wind"
+    ]
+  },
+  "music.angel": {
+    "sounds": [
+      {
+        "name": "achievetodo:music/angel_theme",
+        "stream": true
+      }
+    ]
+  },
+  "shrine.griffin_awakening": {
+    "sounds": [
+      "achievetodo:shrine/griffin_awakening"
+    ]
+  },
+  "shrine.griffin_roar": {
+    "sounds": [
+      "achievetodo:shrine/griffin_roar"
+    ]
+  },
+  "shrine.star_formation": {
+    "sounds": [
+      "achievetodo:shrine/star_formation"
+    ]
+  },
+  "shrine.star_launch": {
+    "sounds": [
+      "achievetodo:shrine/star_launch"
+    ]
+  },
+  "music.griffin": {
+    "sounds": [
+      {
+        "name": "achievetodo:music/griffin_theme",
+        "stream": true
+      }
+    ]
+  },
+  "music.eagle": {
+    "sounds": [
+      {
+        "name": "achievetodo:music/eagle_theme",
+        "stream": true
+      }
+    ]
+  },
+  "shrine.eagle_awakening": {
+    "sounds": [
+      "achievetodo:shrine/eagle_awakening"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:wind_charge"
+    },
+    "title": "Зов ветра",
+    "description": "Призовите ветер у постамента Орла",
+    "frame": "goal",
+    "hidden": false,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/eagle"
+}

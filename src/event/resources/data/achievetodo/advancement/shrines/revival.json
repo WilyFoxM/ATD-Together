@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:totem_of_undying"
+    },
+    "title": "Жизнь за жизнь",
+    "description": "Возродите союзника у алтаря Ангела",
+    "frame": "challenge",
+    "hidden": false,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/angel"
+}

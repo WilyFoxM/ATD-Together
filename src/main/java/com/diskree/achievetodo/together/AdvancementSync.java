@@ -73,7 +73,12 @@ public final class AdvancementSync {
         if (id.getNamespace().equals("blazeandcave") && id.getPath().startsWith("technical/")) {
             return false;
         }
-        return id.getNamespace().equals("minecraft") || id.getNamespace().equals("blazeandcave");
+        return id.getNamespace().equals("minecraft")
+                || id.getNamespace().equals("blazeandcave")
+                || (id.getNamespace().equals(BuildConfig.MOD_ID)
+                        && id.getPath().startsWith("shrines/")
+                        && !id.getPath().equals("shrines/guardian_wrath")
+                        && !id.getPath().equals("shrines/desecration"));
     }
 
     /** Called from the mixin after a player really obtained a new criterion. */

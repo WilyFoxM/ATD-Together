@@ -47,7 +47,7 @@ public final class TogetherHud {
     private static boolean visible = true, right;
     private static int scale = 100;
     private static String team = "";
-    private static long cooldownUntil;
+    private static long cooldownUntil, safeguardUntil;
     private static final int CARD_HEIGHT = 36, COOLDOWN_HEIGHT = 15;
     private static int count = -1, previous, next, milestone, batch;
     private static AbilityType goal;
@@ -104,6 +104,8 @@ public final class TogetherHud {
                 TeamBadge.ID, (msg, ctx) -> ctx.client().execute(() -> BadgeBook.update(msg)));
         ClientPlayNetworking.registerGlobalReceiver(
                 EventCue.ID, (msg, ctx) -> ctx.client().execute(() -> EventCeremony.show(msg)));
+        ShrineEffects.register();
+        StarCompass.register();
         TeamScreen.register();
         net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback.EVENT.register(
                 image -> image instanceof LockedItemTooltip tooltip ? tooltip : null);
@@ -132,7 +134,7 @@ public final class TogetherHud {
                     cachedPixels = null;
                     crestTeam = "";
                     team = "";
-                    cooldownUntil = 0;
+                    cooldownUntil = safeguardUntil = 0;
                     goal = null;
                     demoAt = lastFrame = 0;
                     clearEvents();
@@ -142,6 +144,28 @@ public final class TogetherHud {
                         dispatcher.register(
                                 literal("atdhud")
                                         .then(Trailer.command())
+                                        .then(
+                                                literal("angel")
+                                                        .then(
+                                                                literal("awaken")
+                                                                        .executes(
+                                                                                c ->
+                                                                                        AngelAwakening
+                                                                                                .preview()))
+                                                        .then(
+                                                                literal("ritual")
+                                                                        .executes(
+                                                                                c ->
+                                                                                        ShrineEffects
+                                                                                                .preview(
+                                                                                                        false)))
+                                                        .then(
+                                                                literal("wrath")
+                                                                        .executes(
+                                                                                c ->
+                                                                                        ShrineEffects
+                                                                                                .preview(
+                                                                                                        true))))
                                         .then(
                                                 literal("start")
                                                         .executes(
@@ -157,6 +181,12 @@ public final class TogetherHud {
                                                                         TeamScreen.preview(
                                                                                 HeraldryScreen
                                                                                         ::new)))
+                                        .then(
+                                                literal("altar")
+                                                        .executes(c -> TeamScreen.previewAltar()))
+                                        .then(
+                                                literal("revive")
+                                                        .executes(c -> TeamScreen.previewRevival()))
                                         .then(
                                                 literal("ranking")
                                                         .executes(
@@ -253,7 +283,11 @@ public final class TogetherHud {
         String ns = holder.id().getNamespace();
         return AbilityType.findByAdvancement(holder) != null
                 || (!team.isEmpty()
-                        && (ns.equals("minecraft") || ns.equals("blazeandcave"))
+                        && (ns.equals("minecraft")
+                                || ns.equals("blazeandcave")
+                                || (ns.equals("achievetodo")
+                                        && holder.id().getPath().startsWith("shrines/")
+                                        && !holder.id().getPath().equals("shrines/desecration")))
                         && !holder.id().getPath().startsWith("technical/"));
     }
 
@@ -279,6 +313,14 @@ public final class TogetherHud {
 
     private static void receive(TogetherHudPayload msg) {
         // Receive the duration once. Client and server wall clocks need not agree.
+        if (msg.kind().equals("altar")) {
+            TeamScreen.altar(msg.total(), msg.earned() != 0);
+            return;
+        }
+        if (msg.kind().equals("safeguard")) {
+            safeguardUntil = now() + msg.total();
+            return;
+        }
         if (msg.kind().equals("team_cooldown")) {
             cooldownUntil = now() + msg.total();
             return;
@@ -578,7 +620,7 @@ public final class TogetherHud {
     }
 
     private static int bossClearance(Minecraft client, int width, float panelWidth) {
-        if (width >= 2 * (panelWidth + 144)) return 0;
+        if (width >= 2 * (panelWidth + 178)) return 0;
         var overlay = (BossOverlayAccessor) client.gui.hud.getBossOverlay();
         int bars = Math.max(demoAt != 0 ? 1 : 0, overlay.together$events().size());
         // Vanilla stops adding rows at one third of the screen.
@@ -691,6 +733,7 @@ public final class TogetherHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof TeamScreen
                 || mc.gui.screen() instanceof HeraldryScreen
+                || mc.gui.screen() instanceof OfferingScreen
                 || mc.gui.screen() instanceof RankingScreen
                 || mc.player == null
                 || hudHidden(mc)) return;
@@ -792,10 +835,31 @@ public final class TogetherHud {
     }
 
     private static int cardHeight(int seconds) {
-        return CARD_HEIGHT + (seconds > 0 ? COOLDOWN_HEIGHT : 0);
+        return CARD_HEIGHT
+                + (seconds > 0 ? COOLDOWN_HEIGHT : 0)
+                + (safeSeconds() > 0 ? COOLDOWN_HEIGHT : 0)
+                + (showStar() ? COOLDOWN_HEIGHT : 0);
     }
 
-    private static String clock(int seconds) {
+    private static boolean showStar() {
+        return demoAt == 0 && !Trailer.active() && StarCompass.active();
+    }
+
+    private static int safeSeconds() {
+        if (demoAt != 0 || Trailer.active()) return 0;
+        return (int) Math.max(0, Math.ceilDiv(safeguardUntil - now(), 1000L));
+    }
+
+    private static void safeRow(GuiGraphicsExtractor g, Font font, int y, int seconds) {
+        g.fill(5, y - 2, 145, y - 1, 0xff58483c);
+        TeamArt.shield(g, 7, y, true);
+        String timer = clock(seconds);
+        int timerX = 144 - font.width(timer);
+        g.text(font, fit(font, "Защита сердец", timerX - 27), 22, y + 2, MUTED, false);
+        g.text(font, timer, timerX, y + 2, 0xff9edbc8, false);
+    }
+
+    static String clock(int seconds) {
         int minutes = seconds / 60, remainder = seconds % 60;
         return (minutes < 10 ? "0" : "") + minutes + ":" + (remainder < 10 ? "0" : "") + remainder;
     }
@@ -827,6 +891,15 @@ public final class TogetherHud {
             int seconds) {
         panel(g, 0, 0, 150, cardHeight(seconds));
         if (seconds > 0) cooldownRow(g, font, seconds);
+        int safe = safeSeconds();
+        if (safe > 0) safeRow(g, font, CARD_HEIGHT + (seconds > 0 ? COOLDOWN_HEIGHT : 0), safe);
+        if (showStar())
+            StarCompass.draw(
+                    g,
+                    font,
+                    CARD_HEIGHT
+                            + (seconds > 0 ? COOLDOWN_HEIGHT : 0)
+                            + (safe > 0 ? COOLDOWN_HEIGHT : 0));
         TeamArt.frame(g, 4, 6, 24, 25, 0xffbc864c);
         if (currentCrest != null && !team.isEmpty() && demoAt == 0 && !Trailer.active())
             HeraldryArt.draw(g, crestPixels(), 6, 8, 1);

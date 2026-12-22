@@ -7,6 +7,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
@@ -30,7 +31,8 @@ final class EventBar {
                     Component.empty(),
                     BossBarColor.GREEN,
                     BossBarOverlay.PROGRESS);
-    private EventSchedule schedule;
+    private volatile EventSchedule schedule;
+    final EventProtection protection;
     final Ranking ranking = new Ranking();
 
     EventSchedule schedule() {
@@ -44,6 +46,7 @@ final class EventBar {
     EventBar(MinecraftServer server, TeamStore store, Path file) {
         this.server = server;
         this.store = store;
+        protection = new EventProtection(store);
         this.file = file;
         bar.setVisible(false);
     }
@@ -73,6 +76,7 @@ final class EventBar {
     }
 
     void join(ServerPlayer p) {
+        protection.join(p);
         if (!store.hiddenTimers.contains(p.getUUID())) bar.addPlayer(p);
     }
 
@@ -142,6 +146,7 @@ final class EventBar {
 
     void tick() {
         long now = Instant.now().getEpochSecond();
+        protection.transition(server, schedule, now);
         if (schedule == null || now >= schedule.end()) {
             if (schedule != null && previous != 0 && previous < schedule.end()) {
                 finish();
@@ -182,6 +187,19 @@ final class EventBar {
                         : fraction > .1f ? BossBarColor.YELLOW : BossBarColor.RED;
         var title = Palette.text(schedule.clock(now));
         if (now >= schedule.start()) {
+            long safe = schedule.protectedSeconds(now);
+            if (safe > 0)
+                title.append(Palette.muted("  |  "))
+                        .append(
+                                Palette.text(
+                                                "PvP "
+                                                        + String.format(
+                                                                Locale.ROOT,
+                                                                "%d:%02d:%02d",
+                                                                safe / 3600,
+                                                                safe / 60 % 60,
+                                                                safe % 60))
+                                        .withColor(0x9edbc8));
             title.append(Palette.muted("  |  ")).append(Palette.accent("№1 "));
             if (first == null) title.append(Palette.text("—"));
             else

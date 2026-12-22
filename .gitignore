@@ -5,6 +5,14 @@ run/
 src/main/generated/
 
 /internal/
+/private/
+/Sound/
+# Never stage event binaries, even if copied into the main resource tree.
+/src/main/resources/assets/achievetodo/sounds/
+/src/main/resources/data/achievetodo/structure/*.nbt
+/src/main/resources/data/achievetodo/worldgen/*/eagle.json
+/src/main/resources/data/achievetodo/worldgen/*/griffin.json
+/src/main/resources/data/achievetodo/worldgen/*/angel.json
 /server/
 *.log
 /logs/

@@ -94,6 +94,7 @@
     "main.PigEntityMixin",
     "main.PiglinEntityMixin",
     "main.PlacedAdvancementMixin",
+    "main.EventLoginMixin",
     "main.PlayerAdvancementTrackerMixin",
     "main.PlayerEntityMixin",
     "main.PointedDripstoneBlockMixin",
@@ -107,6 +108,7 @@
     "main.ServerPlayerEntityMixin",
     "main.PlayerAdvancementsMixin",
     "main.ServerWorldMixin",
+    "main.ShrineSpawnMixin",
     "main.ShearsItemMixin",
     "main.SheepEntityMixin",
     "main.ShieldItemMixin",
@@ -138,6 +140,7 @@
     "main.ZombieVillagerEntityMixin"
   ],
   "client": [
+    "client.AngelMusicMixin",
     "client.AdvancementProgressMixin",
     "client.AdvancementsScreenMixin",
     "client.AdvancementTabMixin",

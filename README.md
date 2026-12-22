@@ -41,7 +41,15 @@ Use **Minecraft Java 26.3**, **Java 25**, **Fabric Loader 0.20.1**, and **Fabric
 3. Before creating the world, add `achievetodo-configName=normal` to `server.properties`.
 4. Start the server, join the world, and press **K**.
 
-**Building from source** · With JDK 25, run `./gradlew runDatagen` followed by `./gradlew build` from the repository root. On Windows, use `gradlew.bat`. The JAR is written to `build/libs/`.
+**Building from source** · With JDK 25, run `./gradlew build` from the repository root. On Windows, use `gradlew.bat build`. Gradle generates the ability data and writes the public JAR to `build/libs/`.
+
+### Optional shrine content
+
+The public mod includes shrine mechanics, blocks and animations. The three statue builds, original sound effects and music are distributed separately from this repository. The public JAR works on its own with the dependencies above.
+
+Server owners can supply their own templates and world generation through a data pack. A complete shrine pack uses the `achievetodo` namespace with `eagle`, `griffin` and `angel` templates. The [placement definitions](src/main/java/com/diskree/achievetodo/together/ShrinePlacement.java) specify the interaction block offsets. Keep the orientation markers aligned with the models. The [sound manifest](src/event/resources/assets/achievetodo/sounds.json) lists optional audio events.
+
+Maintainers with the complete local resource set can run `./gradlew buildEvent`. This produces one standalone `-event.jar` in `build/event/`. Install the same variant on both sides. Only one ATD JAR should be present in each mods folder.
 
 ## Commands and HUD
 
@@ -69,11 +77,36 @@ Before the event, the boss bar counts down to the start. A five-second countdown
 
 Use the timer button in the **K** menu or run `/together timer` to toggle the bar. The server remembers your preference. Chat announcements stay visible even when the bar is hidden.
 
+### Event hearts
+
+You start each scheduled event with **10 hearts**. The first 30 minutes you spend online are protected. You can die during this time without losing a heart. The corner HUD shows your remaining protection. The boss bar shows a separate server-wide countdown to PvP, which opens four hours after the event starts if the server allows it.
+
+- After personal protection expires, each survival death costs **one maximum heart**, including deaths to mobs and falls.
+- Kill a rival who loses a heart to gain one, up to **15 hearts**. You can gain a heart from the same player once per hour. Teammates give no hearts.
+- To recover up to **10 hearts**, place a Nether Star in the center of a crafting table, Netherite Ingots above and below it, Diamond Blocks to its left and right, and Golden Apples in all four corners. Use the Recovery Heart to regain one maximum heart.
+- At **zero hearts**, you can return once a teammate revives you or the event ends. Your team keeps your contributions. If the leader is eliminated, another eligible member takes over, with online players taking priority.
+
+### Reviving a teammate
+
+Select an eliminated teammate and review the cost before confirming. Any surviving teammate can perform the ritual in survival mode. Carry the original BACAP trophies in your inventory or offhand.
+
+- **1-UP Life** from *Whack-a-mole* pays for the entire ritual. Open **K** and select the revive button beside a teammate from anywhere. You keep all your hearts.
+- **Standard ritual** is available through **K** in the public build. It costs five maximum hearts and two different trophies. You need at least six hearts. Choose one feat trophy and a second trophy from either row below. Click a slot to cycle through eligible items.
+
+| Slot | Accepted trophies |
+| --- | --- |
+| Feat | Warden Head, The Cataclyst, Medal of Honor, Cowboy Hat, Stale Milk |
+| Additional options for the second slot | Golden Cobblestone, Ice Wand, Roller Coaster Cart, Gilded Blade, Wormhole, Baconator |
+
+When the server provides `data/achievetodo/structure/angel.nbt`, standard revival requires the Angel’s Altar of Life. Right-click the altar, select a teammate and stay within six blocks until you confirm. The altar also restores one lost maximum heart per event, up to 10. Make sure your world has an accessible altar before enabling the template.
+
+The chosen trophies are consumed. Your teammate can reconnect with **three hearts** and **five minutes of online protection** from heart loss. Each player can be revived once per hour, measured from the ritual. The team keeps its progress and current leader.
+
 ### Server configuration
 
 The server creates `<world>/atd-together/event.properties`. Set `start` and `end` in Moscow time (`yyyy-MM-dd HH:mm`, 24-hour clock), then run `/together admin reloadtimer`. To disable the timer, clear both values and run the command again.
 
-The clock keeps running while the server is offline. At the finish, the bar disappears and a podium shows the top three entries and your final position for ten seconds. Players can earn advancements before and after the event, and the timer never resets progress.
+The start timestamp identifies the event. Change only the end time to extend an event while keeping heart counts and personal timers. A different start time starts a new round of hearts. The event clock keeps running while the server is offline. At the finish, the bar disappears and a podium shows the top three entries and your final position for ten seconds. Players can earn advancements before and after the event, and the timer never resets progress.
 
 <details>
 <summary>Team management commands for server admins</summary>

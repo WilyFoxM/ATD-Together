@@ -54,7 +54,6 @@ processResources {
 
 sourceSets {
     main {
-        resources.srcDirs += ['src/main/generated']
         resources.exclude 'java/**', '.cache/**'
         java.srcDirs += ['src/main/generated/java']
     }
@@ -83,7 +82,24 @@ java {
     sourceCompatibility = targetCompatibility = minJavaVersion.toInteger()
 }
 
+// A clean checkout must build the full ability tree on the first invocation.
+tasks.matching { it.name == 'runDatagen' }.configureEach {
+    inputs.files(sourceSets.main.output)
+    outputs.dir('src/main/generated/data')
+}
+
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    dependsOn 'runDatagen'
+    classpath += files('src/main/generated')
+}
+
 jar {
+    dependsOn 'runDatagen'
+    includeEmptyDirs = false
+    from('src/main/generated/data') { into 'data' }
+    exclude 'assets/achievetodo/sounds/**', 'assets/achievetodo/sounds.json',
+            'data/achievetodo/structure/*.nbt', 'data/achievetodo/worldgen/*/eagle.json',
+            'data/achievetodo/worldgen/*/griffin.json', 'data/achievetodo/worldgen/*/angel.json'
     from('LICENSE') {
         rename { "${it}_${modId}" }
     }
@@ -114,5 +130,43 @@ loom {
 
             runDir "build/datagen"
         }
+    }
+}
+
+// A separate archive preserves Loom's nested dependencies and keeps event assets
+// out of build/libs, the main resource classpath and public release artifacts.
+def publicJar = tasks.named('jar', Jar)
+def eventRoot = layout.projectDirectory.dir('private')
+def eventFiles = ['angel', 'eagle', 'griffin'].collectMany { name ->
+    ["structures/structure/${name}.nbt", "structures/worldgen/structure/${name}.json",
+     "structures/worldgen/structure_set/${name}.json", "structures/worldgen/template_pool/${name}.json",
+     "credits/${name.toUpperCase(Locale.ROOT)}-CREDITS.txt"]
+}
+
+tasks.register('buildEvent', Zip) {
+    group = 'build'
+    description = 'Assemble the event mod from the public JAR and local shrine resources.'
+    dependsOn publicJar, 'check'
+    archiveFileName = publicJar.flatMap { it.archiveFileName }.map { it.replace('.jar', '-event.jar') }
+    destinationDirectory = layout.buildDirectory.dir('event')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    includeEmptyDirs = false
+    from(publicJar.flatMap { it.archiveFile }.map { zipTree(it) })
+    from('src/event/resources')
+    from(eventRoot.dir('structures')) {
+        include 'structure/*.nbt', 'worldgen/structure/*.json', 'worldgen/structure_set/*.json', 'worldgen/template_pool/*.json'
+        into 'data/achievetodo'
+    }
+    from(eventRoot.dir('sounds')) { include '*.ogg'; into 'assets/achievetodo/sounds/shrine' }
+    from(eventRoot.dir('music')) { include '*.ogg'; into 'assets/achievetodo/sounds/music' }
+    from(eventRoot.dir('credits')) { include '*-CREDITS.txt' }
+    doFirst {
+        def manifest = new groovy.json.JsonSlurper().parse(file('src/event/resources/assets/achievetodo/sounds.json'))
+        def audio = manifest.values().collectMany { it.sounds }.collect { entry ->
+            def name = entry instanceof String ? entry : entry.name
+            name.replace('achievetodo:shrine/', 'sounds/').replace('achievetodo:music/', 'music/') + '.ogg'
+        }
+        def missing = (eventFiles + audio).findAll { !eventRoot.file(it).asFile.length() }
+        if (missing) throw new GradleException("Missing event resources under private/ — " + missing.join(', '))
     }
 }

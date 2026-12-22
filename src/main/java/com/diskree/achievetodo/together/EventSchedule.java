@@ -39,6 +39,14 @@ public record EventSchedule(long start, long end) {
         if (end <= start) throw new IllegalArgumentException("Event end must be after start");
     }
 
+    boolean active(long now) {
+        return start <= now && now < end;
+    }
+
+    long protectedSeconds(long now) {
+        return active(now) ? Math.max(0, Math.min(end, start + 4 * 3600) - now) : 0;
+    }
+
     float remaining(long now) {
         return (float) Math.clamp((double) (end - now) / (end - start), 0.0, 1.0);
     }

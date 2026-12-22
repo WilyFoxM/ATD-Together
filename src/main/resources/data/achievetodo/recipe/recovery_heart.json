@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["ANA", "DSD", "ANA"],
+  "key": {
+    "A": "minecraft:golden_apple",
+    "N": "minecraft:netherite_ingot",
+    "D": "minecraft:diamond_block",
+    "S": "minecraft:nether_star"
+  },
+  "result": {"id": "achievetodo:recovery_heart"}
+}

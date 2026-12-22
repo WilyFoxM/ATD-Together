@@ -1,13 +1,17 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
-import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.AchieveToDoMod;
+import com.diskree.achievetodo.ability.AbilityType;
+import com.diskree.achievetodo.together.LifeSteal;
+import com.diskree.achievetodo.together.Together;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -21,11 +25,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerPlayer.class)
 public class ServerPlayerEntityMixin {
 
-    @Inject(
-        method = "jumpFromGround",
-        at = @At("HEAD"),
-        cancellable = true
-    )
+    @ModifyReturnValue(method = "isInvulnerableTo", at = @At("RETURN"))
+    private boolean together$indirectPvp(
+            boolean immune, @Local(argsOnly = true) DamageSource source) {
+        return immune
+                || (Together.pvpProtected()
+                        && LifeSteal.attacker(source) instanceof Player attacker
+                        && attacker != (Object) this);
+    }
+
+    @ModifyReturnValue(method = "canHarmPlayer", at = @At("RETURN"))
+    private boolean together$eventPvp(boolean allowed, @Local(argsOnly = true) Player other) {
+        return allowed && (other == (Object) this || !Together.pvpProtected());
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
     public void lockJump(CallbackInfo ci) {
         ServerPlayer player = (ServerPlayer) (Object) this;
         if (!player.isInWater() && AchieveToDoMod.isAbilityLocked(player, AbilityType.JUMP)) {
@@ -33,14 +47,9 @@ public class ServerPlayerEntityMixin {
         }
     }
 
-    @ModifyReturnValue(
-        method = "adjustSpawnLocation",
-        at = @At("RETURN")
-    )
+    @ModifyReturnValue(method = "adjustSpawnLocation", at = @At("RETURN"))
     public BlockPos setSafeWorldSpawn(
-        @NotNull BlockPos original,
-        @Local(argsOnly = true) @NotNull ServerLevel world
-    ) {
+            @NotNull BlockPos original, @Local(argsOnly = true) @NotNull ServerLevel world) {
         int maxY = world.getMinY() - 1;
         BlockPos highestBlockPos = original;
 
@@ -62,7 +71,8 @@ public class ServerPlayerEntityMixin {
                 if (chunk == null) {
                     continue;
                 }
-                Heightmap heightmap = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
+                Heightmap heightmap =
+                        chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
                 int chunkMaxY;
                 if (heightmap == null) {
                     chunkMaxY = world.getMinY();

@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:chiseled_stone_bricks"
+    },
+    "title": "Крылатый страж",
+    "description": "Найдите статую Грифона",
+    "frame": "goal",
+    "hidden": false,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/wind"
+}

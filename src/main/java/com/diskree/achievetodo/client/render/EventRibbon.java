@@ -15,7 +15,12 @@ public final class EventRibbon {
     // EventBar sends a random UUID. Check its palette and clock format on existing servers.
     private static final String CLOCK = "(?:[0-9]{2}:[0-9]{2}|(?:[0-9]+д )?[0-9]+ч [0-9]+м)";
     private static final Pattern TITLE =
-            Pattern.compile("Старт " + CLOCK + "|" + CLOCK + "  [|]  №1 (?:—|.+ [0-9]+ ◆)");
+            Pattern.compile(
+                    "Старт "
+                            + CLOCK
+                            + "|"
+                            + CLOCK
+                            + "(?:  [|]  PvP [0-4]:[0-5][0-9]:[0-5][0-9])?  [|]  №1 (?:—|.+ [0-9]+ ◆)");
 
     public static boolean matches(BossEvent event) {
         var name = event.getName();
@@ -52,7 +57,8 @@ public final class EventRibbon {
                     default -> GOLD;
                 };
         TeamArt.frame(g, center - half, y - 12, half * 2, 19, 0xff95623f);
-        TeamArt.diamond(g, center - half + 8, y - 5, GOLD);
+        if (title.contains("  PvP ")) TeamArt.shield(g, center - half + 4, y - 12, false);
+        else TeamArt.diamond(g, center - half + 8, y - 5, GOLD);
         if (pixels == null) TeamArt.diamond(g, center + half - 9, y - 5, GOLD);
         else {
             TeamArt.frame(g, center + half - 20, y - 12, 20, 19, 0xff95623f);

@@ -18,7 +18,10 @@ public record TeamRequest(int sequence, Action action, String teamId, String val
         TRANSFER,
         KICK,
         LEAVE,
-        CREST
+        CREST,
+        REVIVE,
+        BLESS,
+        ANGEL_PREVIEW
     }
 
     public static final Type<TeamRequest> ID =
@@ -31,13 +34,13 @@ public record TeamRequest(int sequence, Action action, String teamId, String val
                                     b.readVarInt(),
                                     b.readEnum(Action.class),
                                     b.readUtf(36),
-                                    b.readUtf(36)));
+                                    b.readUtf(80)));
 
     private void write(FriendlyByteBuf b) {
         b.writeVarInt(sequence);
         b.writeEnum(action);
         b.writeUtf(teamId, 36);
-        b.writeUtf(value, 36);
+        b.writeUtf(value, 80);
     }
 
     @Override

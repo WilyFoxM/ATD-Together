@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:glistering_melon_slice"
+    },
+    "title": "Второе дыхание",
+    "description": "Верните потерянное сердце у алтаря",
+    "frame": "goal",
+    "hidden": false,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/angel"
+}

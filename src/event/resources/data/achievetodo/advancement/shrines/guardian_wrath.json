@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:gold_nugget"
+    },
+    "title": "Не всё золото твоё",
+    "description": "Навлеките на себя гнев Грифона",
+    "frame": "goal",
+    "hidden": true,
+    "announce_to_chat": false,
+    "show_toast": true
+  },
+  "criteria": {
+    "visit": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "achievetodo:shrines/griffin"
+}

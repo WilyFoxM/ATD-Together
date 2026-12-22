@@ -25,7 +25,11 @@ public final class TeamStore {
             Map<UUID, Set<String>> paid,
             Map<UUID, String> names,
             List<EventStandings.Entry> standings,
-            Set<UUID> hiddenTimers) {}
+            Set<UUID> hiddenTimers,
+            Map<UUID, EventProtection.PlayTime> safeguard) {}
+
+    final Map<UUID, EventProtection.PlayTime> safeguard =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     final EventStandings standings = new EventStandings();
     final Set<UUID> hiddenTimers = new HashSet<>();
@@ -66,6 +70,8 @@ public final class TeamStore {
                 // Bind directly from the reader. Legacy codecs omitted empty collections.
                 Snapshot snapshot = Objects.requireNonNull(GSON.fromJson(reader, Snapshot.class));
                 store.standings.restore(snapshot.standings);
+                if (snapshot.safeguard != null)
+                    store.safeguard.putAll(Map.copyOf(snapshot.safeguard));
                 if (snapshot.hiddenTimers != null) store.hiddenTimers.addAll(snapshot.hiddenTimers);
                 if (snapshot.teams != null) {
                     for (var data : snapshot.teams) {
@@ -139,7 +145,8 @@ public final class TeamStore {
                         rewardSnapshot(),
                         Map.copyOf(names),
                         standings.snapshot(),
-                        Set.copyOf(hiddenTimers));
+                        Set.copyOf(hiddenTimers),
+                        Map.copyOf(safeguard));
         writing =
                 CompletableFuture.runAsync(
                         () -> write(snapshot), Thread.ofVirtual().name("ATD team save")::start);

@@ -1,11 +1,13 @@
 package com.diskree.achievetodo.injection.mixin.main;
 
 import com.diskree.achievetodo.injection.extension.main.LandmarkGenerationTracker;
+import com.diskree.achievetodo.together.ShrineSpawns;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -13,18 +15,30 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.WritableLevelData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerLevel.class)
 public abstract class ServerWorldMixin extends Level implements LandmarkGenerationTracker {
 
-    @Unique
-    private boolean isLandmarkGenerationTrackingEnabled;
+    // Spawners, eggs and special waves can bypass SpawnPlacements. Exclude transfers and saved
+    // entities.
+    @Inject(method = "addFreshEntity", at = @At("HEAD"), cancellable = true)
+    private void together$guardShrines(Entity entity, CallbackInfoReturnable<Boolean> cir) {
+        if (ShrineSpawns.blocked(
+                (ServerLevel) (Object) this, entity.getType(), entity.blockPosition())) {
+            cir.setReturnValue(false);
+        }
+    }
 
-    @Unique
-    private BoundingBox landmarkBlockBox;
+    @Unique private boolean isLandmarkGenerationTrackingEnabled;
+
+    @Unique private BoundingBox landmarkBlockBox;
 
     @Override
-    public void achievetodo$setLandmarkGenerationTrackingEnabled(boolean isLandmarkGenerationTrackingEnabled) {
+    public void achievetodo$setLandmarkGenerationTrackingEnabled(
+            boolean isLandmarkGenerationTrackingEnabled) {
         this.isLandmarkGenerationTrackingEnabled = isLandmarkGenerationTrackingEnabled;
     }
 
@@ -54,24 +68,22 @@ public abstract class ServerWorldMixin extends Level implements LandmarkGenerati
     }
 
     protected ServerWorldMixin(
-        WritableLevelData properties,
-        ResourceKey<Level> registryRef,
-        RegistryAccess registryManager,
-        Holder<DimensionType> dimensionEntry,
-        boolean isClient,
-        boolean debugWorld,
-        long seed,
-        int maxChainedNeighborUpdates
-    ) {
+            WritableLevelData properties,
+            ResourceKey<Level> registryRef,
+            RegistryAccess registryManager,
+            Holder<DimensionType> dimensionEntry,
+            boolean isClient,
+            boolean debugWorld,
+            long seed,
+            int maxChainedNeighborUpdates) {
         super(
-            properties,
-            registryRef,
-            registryManager,
-            dimensionEntry,
-            isClient,
-            debugWorld,
-            seed,
-            maxChainedNeighborUpdates
-        );
+                properties,
+                registryRef,
+                registryManager,
+                dimensionEntry,
+                isClient,
+                debugWorld,
+                seed,
+                maxChainedNeighborUpdates);
     }
 }

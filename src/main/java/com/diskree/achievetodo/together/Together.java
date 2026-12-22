@@ -46,6 +46,12 @@ public final class Together {
         milestones.clear();
     }
 
+    public static boolean pvpProtected() {
+        var schedule = event == null ? null : event.schedule();
+        return schedule != null
+                && schedule.protectedSeconds(java.time.Instant.now().getEpochSecond()) > 0;
+    }
+
     static EventBar event() {
         return event;
     }
@@ -275,6 +281,8 @@ public final class Together {
     }
 
     public static void register() {
+        AngelShrine.register();
+        LifeSteal.register();
         TeamMenu.register();
         Ranking.register();
         ServerLifecycleEvents.SERVER_STARTING.register(
@@ -291,20 +299,29 @@ public final class Together {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> {
                     crestTeams.remove(handler.player.getUUID());
+                    event.protection.disconnect(handler.player.getUUID());
                     event.disconnect(handler.player);
                 });
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register(
                 (old, player, alive) -> {
                     event.disconnect(old);
                     event.join(player);
+                    if (!alive
+                            && player.isAlive()
+                            && player.getMaxHealth() > 20
+                            && event.schedule() != null
+                            && event.schedule().active(java.time.Instant.now().getEpochSecond()))
+                        player.setHealth(player.getMaxHealth());
                 });
         ServerLifecycleEvents.BEFORE_SAVE.register(
                 (s, flush, force) -> {
+                    event.protection.checkpoint();
                     if (flush) store.flush();
                     else store.saveIfDirty();
                 });
         ServerLifecycleEvents.SERVER_STOPPED.register(
                 s -> {
+                    if (event != null) event.protection.checkpoint();
                     if (store != null) store.flush();
                     event = null;
                     store = null;
@@ -329,6 +346,7 @@ public final class Together {
                     }
                     publishMilestones(s);
                     event.tick();
+                    LifeSteal.disconnectEliminated(s);
                 });
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registry, environment) -> TeamCommands.register(dispatcher));

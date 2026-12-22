@@ -104,6 +104,7 @@ public final class TeamService {
         if (wasLeader) TeamCommands.invalidate(team);
         var recipients = team.members();
         team.removeMember(player);
+        if (wasLeader && !team.members().isEmpty()) LifeSteal.ensureLeader(server, team);
         String successor =
                 wasLeader && !team.members().isEmpty()
                         ? store.names.getOrDefault(team.leader(), "—")

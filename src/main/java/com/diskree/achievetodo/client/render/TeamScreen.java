@@ -6,9 +6,11 @@ import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.c2s.TeamRequest.Action;
 import com.diskree.achievetodo.networking.s2c.ContributionView;
+import com.diskree.achievetodo.networking.s2c.RevivalView;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import com.diskree.achievetodo.together.Crest;
+import com.diskree.achievetodo.together.Relic;
 import com.diskree.achievetodo.together.Team;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -29,12 +31,16 @@ import net.minecraft.world.item.Items;
 final class TeamScreen extends Screen {
     private enum Page {
         HOME,
+        ALTAR,
         CREATE,
         RENAME,
         INVITATION,
         PLAYERS,
         MANAGE,
         MEMBER,
+        RITUAL,
+        OFFER,
+        REVIVED,
         CONFIRM
     }
 
@@ -56,6 +62,9 @@ final class TeamScreen extends Screen {
     private float scale;
     private TeamView view;
     private ContributionView contributions;
+    private RevivalView revival;
+    private Ritual ritual;
+    private long revivedAt;
     private Page page = Page.HOME;
     private Person selected;
     private Action confirmation, sent;
@@ -91,6 +100,16 @@ final class TeamScreen extends Screen {
                                                     instanceof TeamScreen screen)
                                                 screen.receiveContributions(msg);
                                         }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                RevivalView.ID,
+                (msg, ctx) ->
+                        ctx.client()
+                                .execute(
+                                        () -> {
+                                            if (ctx.client().gui.screen()
+                                                    instanceof TeamScreen screen)
+                                                screen.receiveRevival(msg);
+                                        }));
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
                     if (previewRequested != null) {
@@ -112,8 +131,57 @@ final class TeamScreen extends Screen {
         super(Component.translatable("key.achievetodo.team_menu"));
     }
 
+    private int altarHearts;
+    private boolean atAltar, fromAltar, blessed;
+
+    static void altar(int hearts, boolean used) {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        if (client.player == null || client.gui.screen() != null) return;
+        var screen = new TeamScreen();
+        screen.altarHearts = hearts;
+        screen.blessed = used;
+        screen.atAltar = true;
+        screen.fromAltar = true;
+        client.gui.setScreen(screen);
+    }
+
     private boolean preview;
     private long opened = System.nanoTime();
+
+    static int previewAltar() {
+        return preview(
+                () -> {
+                    var screen = new TeamScreen();
+                    screen.sample(true);
+                    screen.fromAltar = true;
+                    screen.altarHearts = screen.revival.hearts();
+                    screen.page = Page.ALTAR;
+                    return screen;
+                });
+    }
+
+    private boolean canDonate() {
+        return preview || fromAltar || (revival != null && revival.remoteRitual());
+    }
+
+    private void chooseAlly(Person member) {
+        selected = member;
+        ritual = new Ritual(revival);
+        if (!canDonate()) ritual.free = true;
+        navigate(Page.RITUAL);
+    }
+
+    static int previewRevival() {
+        return preview(
+                () -> {
+                    var screen = new TeamScreen();
+                    screen.sample(true);
+                    screen.selected = screen.view.members().get(2);
+                    screen.ritual = new Ritual(screen.revival);
+                    screen.page = Page.RITUAL;
+                    return screen;
+                });
+    }
 
     static int preview() {
         return preview(
@@ -133,6 +201,19 @@ final class TeamScreen extends Screen {
 
     private void sample(boolean inTeam) {
         preview = true;
+        revival =
+                inTeam
+                        ? new RevivalView(
+                                0,
+                                0,
+                                8,
+                                Relic.LIFE.bit()
+                                        | Relic.WARDEN.bit()
+                                        | Relic.MEDAL.bit()
+                                        | Relic.STONE.bit()
+                                        | Relic.ICE.bit(),
+                                java.util.List.of(-1, -1, 0))
+                        : null;
         contributions = inTeam ? new ContributionView(0, java.util.List.of(21, 14, 7), 0, 0) : null;
         opened = System.nanoTime();
         var player = minecraft.player;
@@ -178,6 +259,7 @@ final class TeamScreen extends Screen {
     static TeamScreen forTrailer(int width, int height) {
         var screen = new TeamScreen();
         screen.sample(true);
+        screen.revival = null;
         screen.width = width;
         screen.height = height;
         screen.init();
@@ -236,6 +318,40 @@ final class TeamScreen extends Screen {
                 && next.points().size() == view.members().size()) contributions = next;
     }
 
+    private int delay(int slot) {
+        return revival == null || slot < 0 || slot >= revival.delays().size()
+                ? -1
+                : revival.delays().get(slot);
+    }
+
+    private void receiveRevival(RevivalView next) {
+        if (preview
+                || !joined()
+                || view.sequence() != next.sequence()
+                || view.members().size() != next.delays().size()) return;
+        var old = revival;
+        revival = next;
+        if (fromAltar) altarHearts = next.hearts();
+        if (page == Page.RITUAL || page == Page.OFFER) {
+            if (delay(view.members().indexOf(selected)) < 0
+                    || old == null
+                    || old.start() != next.start()) {
+                navigate(fromAltar ? Page.ALTAR : Page.HOME);
+                return;
+            }
+            if (next.hearts() != old.hearts() || next.mask() != old.mask()) {
+                chooseAlly(selected);
+                status = "Ресурсы изменились. Проверьте стоимость.";
+                color = MUTED;
+                return;
+            }
+        }
+        if ((page == Page.HOME || page == Page.ALTAR)
+                && (old == null
+                        || !next.delays().equals(old.delays())
+                        || next.hearts() != old.hearts())) rebuildWidgets();
+    }
+
     private void receive(TeamView next) {
         if (preview || next.sequence() != pending) return;
         boolean changed =
@@ -247,7 +363,10 @@ final class TeamScreen extends Screen {
         boolean redraw = changed || newInvite || !view.candidates().equals(next.candidates());
         boolean submitted = changing();
         pending = 0;
-        if (changed) contributions = null;
+        if (changed) {
+            contributions = null;
+            revival = null;
+        }
         view = next;
         if (submitted) {
             status = next.message();
@@ -257,8 +376,24 @@ final class TeamScreen extends Screen {
         boolean reviewingInvite =
                 page == Page.INVITATION || (page == Page.CONFIRM && confirmation == Action.ACCEPT);
         if (changed || (submitted && next.ok()) || (reviewingInvite && newInvite)) {
-            page = Page.HOME;
+            page = fromAltar ? Page.ALTAR : Page.HOME;
             offset = 0;
+        }
+        if (atAltar) {
+            atAltar = false;
+            page = Page.ALTAR;
+        }
+        if (submitted
+                && (sent == Action.BLESS
+                        || sent == Action.ANGEL_PREVIEW
+                        || (fromAltar && sent == Action.REVIVE))
+                && next.ok()) {
+            onClose();
+            return;
+        }
+        if (submitted && sent == Action.REVIVE && next.ok()) {
+            page = Page.REVIVED;
+            revivedAt = now();
         }
         if (redraw || submitted) rebuildWidgets();
     }
@@ -275,24 +410,33 @@ final class TeamScreen extends Screen {
             pending = 0;
             status = "Сервер не ответил. Обновляем данные…";
             color = RED;
-            page = Page.HOME;
+            page = fromAltar ? Page.ALTAR : Page.HOME;
             rebuildWidgets();
         }
         if (pending == 0
                 && ticks >= 60
                 && (page == Page.HOME
+                        || page == Page.ALTAR
                         || page == Page.PLAYERS
                         || page == Page.INVITATION
                         || page == Page.MANAGE
                         || page == Page.MEMBER
+                        || page == Page.RITUAL
+                        || page == Page.OFFER
                         || page == Page.CONFIRM))
             send(page == Page.PLAYERS ? Action.PLAYERS : Action.VIEW, "");
     }
 
     private void back() {
+        if (page == Page.ALTAR) {
+            onClose();
+            return;
+        }
         navigate(
                 switch (page) {
                     case MEMBER, RENAME -> Page.MANAGE;
+                    case OFFER -> Page.RITUAL;
+                    case RITUAL, REVIVED -> fromAltar ? Page.ALTAR : Page.HOME;
                     case CONFIRM ->
                             switch (confirmation) {
                                 case ACCEPT -> Page.INVITATION;
@@ -354,8 +498,69 @@ final class TeamScreen extends Screen {
         }
         // Keep confirmation away from the original Leave and Join click targets.
         if (page != Page.HOME)
-            button(page == Page.CONFIRM ? 10 : 164, 176, 146, "Назад", false, this::back);
+            button(
+                    page == Page.CONFIRM || page == Page.OFFER ? 10 : 164,
+                    176,
+                    146,
+                    page == Page.ALTAR
+                            ? "Закрыть"
+                            : page == Page.REVIVED && !fromAltar ? "В команду" : "Назад",
+                    false,
+                    this::back);
         switch (page) {
+            case ALTAR -> {
+                boolean canHeal = !blessed && altarHearts > 0 && altarHearts < 10;
+                if (!preview && minecraft.player != null && minecraft.player.isCreative())
+                    button(
+                            10,
+                            176,
+                            146,
+                            "Показать ритуал",
+                            true,
+                            () -> send(Action.ANGEL_PREVIEW, ""));
+                else
+                    button(
+                                            10,
+                                            176,
+                                            146,
+                                            "Вернуть сердце",
+                                            true,
+                                            () -> {
+                                                if (preview) {
+                                                    blessed = true;
+                                                    altarHearts++;
+                                                    revival =
+                                                            new RevivalView(
+                                                                    0,
+                                                                    0,
+                                                                    altarHearts,
+                                                                    revival.mask(),
+                                                                    revival.delays());
+                                                    rebuildWidgets();
+                                                } else send(Action.BLESS, "");
+                                            })
+                                    .active =
+                            canHeal;
+                int row = 0;
+                for (int i = 0; i < view.members().size(); i++) {
+                    var member = view.members().get(i);
+                    int left = delay(i);
+                    if (left < 0 || self(member)) continue;
+                    String label =
+                            left == 0
+                                    ? member.name()
+                                    : fit(font, member.name(), 79)
+                                            + "  "
+                                            + String.format(
+                                                    java.util.Locale.ROOT,
+                                                    "%02d:%02d",
+                                                    left / 60,
+                                                    left % 60);
+                    button(171, 78 + row++ * 24, 132, label, left == 0, () -> chooseAlly(member))
+                                    .active =
+                            left == 0;
+                }
+            }
             case HOME -> {
                 button(
                         185,
@@ -381,6 +586,30 @@ final class TeamScreen extends Screen {
                             onClose();
                         });
                 if (joined()) {
+                    for (int i = 0; i < view.members().size(); i++) {
+                        var member = view.members().get(i);
+                        int left = delay(i);
+                        if (left < 0 || self(member)) continue;
+                        String label =
+                                left == 0
+                                        ? "Вернуть"
+                                        : String.format(
+                                                java.util.Locale.ROOT,
+                                                "%02d:%02d",
+                                                left / 60,
+                                                left % 60);
+                        button(
+                                                246,
+                                                73 + i * 23,
+                                                59,
+                                                label,
+                                                true,
+                                                () -> {
+                                                    chooseAlly(member);
+                                                })
+                                        .active =
+                                left == 0;
+                    }
                     boolean full = view.members().size() >= Team.MAX_MEMBERS;
                     button(
                                             10,
@@ -499,6 +728,75 @@ final class TeamScreen extends Screen {
                 button(18, 131, 138, "Передать лидерство", true, () -> confirm(Action.TRANSFER));
                 button(164, 131, 138, "Исключить", false, () -> confirm(Action.KICK));
             }
+            case RITUAL -> {
+                button(
+                                        18,
+                                        59,
+                                        138,
+                                        canDonate() ? "Пожертвование" : "У алтаря Ангела",
+                                        !ritual.free,
+                                        () -> {
+                                            ritual.free = false;
+                                            rebuildWidgets();
+                                        })
+                                .active =
+                        canDonate();
+                button(
+                        164,
+                        59,
+                        138,
+                        "1-UP Life",
+                        ritual.free,
+                        () -> {
+                            ritual.free = true;
+                            rebuildWidgets();
+                        });
+                if (!ritual.free) {
+                    for (int i = 0; i < 2; i++) {
+                        int slot = i;
+                        var r = ritual.choice[i];
+                        button(
+                                                40 + 146 * i,
+                                                113,
+                                                116,
+                                                r == null
+                                                        ? (i == 0 ? "Нет подвига" : "Нет трофея")
+                                                        : r.title,
+                                                false,
+                                                () -> {
+                                                    ritual.cycle(slot);
+                                                    rebuildWidgets();
+                                                })
+                                        .active =
+                                ritual.options(i).size() > 1;
+                    }
+                }
+                button(10, 176, 146, "Продолжить", true, () -> navigate(Page.OFFER)).active =
+                        ritual.ready();
+            }
+            case OFFER ->
+                    button(
+                            164,
+                            176,
+                            146,
+                            "Возродить",
+                            true,
+                            () -> {
+                                if (preview) {
+                                    revivedAt = now();
+                                    navigate(Page.REVIVED);
+                                } else if (ritual.ready())
+                                    send(
+                                            Action.REVIVE,
+                                            selected.id()
+                                                    + "/"
+                                                    + revival.start()
+                                                    + "/"
+                                                    + ritual.cost());
+                            });
+            case REVIVED -> {
+                if (preview) button(10, 176, 146, "Повторить", true, () -> navigate(Page.RITUAL));
+            }
             case CONFIRM ->
                     button(
                             164,
@@ -538,7 +836,10 @@ final class TeamScreen extends Screen {
                         w,
                         label,
                         primary,
-                        primary && page == Page.CONFIRM && confirmation != Action.TRANSFER,
+                        primary
+                                && (page == Page.OFFER
+                                        || (page == Page.CONFIRM
+                                                && confirmation != Action.TRANSFER)),
                         () -> {
                             if (!changing()) press.run();
                         }));
@@ -546,6 +847,7 @@ final class TeamScreen extends Screen {
 
     private String heading() {
         return switch (page) {
+            case ALTAR -> "Алтарь жизни";
             case HOME -> joined() ? view.name() : "Без команды";
             case CREATE -> "Новая команда";
             case RENAME -> "Название";
@@ -553,6 +855,9 @@ final class TeamScreen extends Screen {
             case PLAYERS -> "Пригласить";
             case MANAGE -> "Управление";
             case MEMBER -> "Участник";
+            case RITUAL -> "Ритуал возрождения";
+            case OFFER -> "Подтвердить ритуал";
+            case REVIVED -> "Союзник возрождён";
             case CONFIRM -> "Подтвердить";
         };
     }
@@ -569,6 +874,14 @@ final class TeamScreen extends Screen {
             drawPage(g);
         }
         String feedback = changing() || (view == null && pending != 0) ? "Загрузка…" : status;
+        if (preview
+                && (page == Page.ALTAR
+                        || page == Page.RITUAL
+                        || page == Page.OFFER
+                        || page == Page.REVIVED)) {
+            feedback = "Предпросмотр · ресурсы не расходуются";
+            color = MUTED;
+        }
         if (!preview && feedback.isEmpty()) drawError(g, font, WIDTH / 2, HEIGHT + 24, WIDTH);
         if (!feedback.isEmpty()) {
             var lines = font.split(Component.literal(feedback), 286);
@@ -582,12 +895,24 @@ final class TeamScreen extends Screen {
         }
         g.pose().popMatrix();
         super.extractRenderState(g, mouseX, mouseY, delta);
+        if (page == Page.RITUAL)
+            ritual.tooltip(
+                    g,
+                    font,
+                    (int) ((mouseX - x) / scale),
+                    (int) ((mouseY - y) / scale),
+                    mouseX,
+                    mouseY);
         if (contributions != null
                 && joined()
                 && (page == Page.HOME || page == Page.MANAGE && !leader())) {
             int mx = (int) Math.floor((mouseX - x) / scale);
             int my = (int) Math.floor((mouseY - y) / scale);
-            if (mx >= 169 && mx < 305 && my >= 55 && my < 165)
+            if (mx >= 169
+                    && mx < 305
+                    && my >= 55
+                    && my < 165
+                    && !(page == Page.HOME && mx >= 246 && my >= 73 && delay((my - 73) / 23) >= 0))
                 contributionTooltip(g, mouseX, mouseY, my);
         }
     }
@@ -598,7 +923,11 @@ final class TeamScreen extends Screen {
         if (slot >= 0 && slot < view.members().size()) {
             var member = view.members().get(slot);
             lines.add(
-                    Component.literal(member.name() + (member.online() ? " · в сети" : " · офлайн"))
+                    Component.literal(
+                                    member.name()
+                                            + (delay(slot) >= 0
+                                                    ? " · выбыл"
+                                                    : member.online() ? " · в сети" : " · офлайн"))
                             .withColor(GOLD & 0xffffff));
             lines.add(
                     Component.literal(
@@ -623,8 +952,23 @@ final class TeamScreen extends Screen {
     }
 
     private void drawPage(GuiGraphicsExtractor g) {
-        if (page != Page.HOME && page != Page.MANAGE) TeamArt.frame(g, 10, 52, 300, 116, LINE);
+        if (page != Page.HOME && page != Page.MANAGE && page != Page.ALTAR)
+            TeamArt.frame(g, 10, 52, 300, 116, LINE);
         switch (page) {
+            case ALTAR -> {
+                int count =
+                        revival == null
+                                ? 0
+                                : (int) revival.delays().stream().filter(d -> d >= 0).count();
+                AltarArt.draw(
+                        g,
+                        font,
+                        altarHearts,
+                        blessed,
+                        joined(),
+                        count,
+                        (System.nanoTime() - opened) / 1000000L);
+            }
             case HOME -> home(g);
             case CREATE, RENAME -> {
                 line(g, 63, "Название команды", GOLD);
@@ -665,6 +1009,45 @@ final class TeamScreen extends Screen {
                         110,
                         selected.online() ? "В сети" : "Не в сети",
                         selected.online() ? GREEN : MUTED);
+            }
+            case RITUAL -> {
+                face(g, selected, 20, 87);
+                ritual.draw(g, font, selected.name());
+            }
+            case OFFER -> {
+                face(g, selected, 152, 61);
+                line(g, 83, selected.name() + "  ·  3 ♥  ·  защита 05:00", GREEN);
+                line(
+                        g,
+                        101,
+                        ritual.free ? "Будет потрачен 1-UP Life" : "Вы отдаёте 5 ♥ и два трофея",
+                        GOLD);
+                line(
+                        g,
+                        116,
+                        ritual.free
+                                ? "Ваши сердца сохранятся"
+                                : ritual.choice[0].title + "  +  " + ritual.choice[1].title,
+                        TEXT);
+                line(
+                        g,
+                        133,
+                        ritual.free
+                                ? "Останется " + revival.hearts() + " ♥"
+                                : "Ваш максимум  ·  "
+                                        + revival.hearts()
+                                        + " ♥  →  "
+                                        + (revival.hearts() - 5)
+                                        + " ♥",
+                        ritual.free ? GREEN : RED);
+                line(g, 149, "Отменить ритуал будет нельзя", MUTED);
+            }
+            case REVIVED -> {
+                Ritual.halo(g, now() - revivedAt);
+                face(g, selected, 152, 83);
+                line(g, 113, selected.name() + " может вернуться в игру", GOLD);
+                line(g, 130, "3 ♥  ·  защита на 5 минут", GREEN);
+                line(g, 147, "Следующее возрождение через час", MUTED);
             }
             case CONFIRM -> confirmation(g);
         }
@@ -765,12 +1148,16 @@ final class TeamScreen extends Screen {
 
     private void header(GuiGraphicsExtractor g) {
         TeamArt.frame(g, 12, 10, 28, 28, 0xffbc864c);
-        if (joined()) drawCrest(g, 16, 13);
+        if (fromAltar) g.item(star, 18, 16);
+        else if (joined()) drawCrest(g, 16, 13);
         else if (minecraft.player != null)
             PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 18, 16, 16);
         g.text(font, heading(), 48, 13, GOLD, false);
         if (page != Page.HOME) {
-            String subtitle = joined() ? "Команда · " + view.name() : "Без команды";
+            String subtitle =
+                    page == Page.ALTAR
+                            ? "Святыня Ангела"
+                            : joined() ? "Команда · " + view.name() : "Без команды";
             g.text(font, subtitle, 48, 26, MUTED, false);
             return;
         }
@@ -815,6 +1202,13 @@ final class TeamScreen extends Screen {
             var p = view.members().get(i);
             g.fill(169, t, 305, t + 21, self(p) ? 0xff443532 : 0xff342d30);
             g.fill(169, t, 171, t + 21, p.leader() ? GOLD : LINE);
+            if (delay(i) >= 0) {
+                Ritual.skull(g, 175, t + 4);
+                int max = page == Page.HOME ? 49 : 99;
+                g.text(font, fit(font, p.name(), max), 195, t + 2, TEXT, false);
+                g.text(font, "Выбыл", 195, t + 12, RED, false);
+                continue;
+            }
             face(g, p, 174, t + 2);
             g.text(font, fit(font, p.name(), 100), 195, t + 2, p.online() ? TEXT : MUTED, false);
             String role = p.leader() ? "Лидер" : "Участник";

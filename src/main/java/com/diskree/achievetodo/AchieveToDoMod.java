@@ -4,6 +4,7 @@ import com.diskree.achievetodo.ability.AbilityType;
 import com.diskree.achievetodo.ability.DimensionType;
 import com.diskree.achievetodo.client.AchieveToDoClient;
 import com.diskree.achievetodo.networking.c2s.DemystifyAbilityPayload;
+import com.diskree.achievetodo.networking.c2s.StarConfirm;
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.s2c.*;
 import com.diskree.achievetodo.server.AchieveToDoServer;
@@ -103,6 +104,18 @@ public class AchieveToDoMod implements ModInitializer {
     private static void registerPayloads() {
         PayloadTypeRegistry.serverboundPlay().register(TeamRequest.ID, TeamRequest.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ContributionView.ID, ContributionView.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RevivalView.ID, RevivalView.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(WindCue.ID, WindCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(GustCue.ID, GustCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(AngelCue.ID, AngelCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(GriffinCue.ID, GriffinCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(StarOffer.ID, StarOffer.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(StarConfirm.ID, StarConfirm.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(StarGuide.ID, StarGuide.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(StarFlight.ID, StarFlight.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(WrathCue.ID, WrathCue.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(EagleArea.ID, EagleArea.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ShrineCue.ID, ShrineCue.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(EventCue.ID, EventCue.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeamBadge.ID, TeamBadge.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CrestView.ID, CrestView.CODEC);

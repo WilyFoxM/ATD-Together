@@ -4,6 +4,7 @@ import static com.diskree.achievetodo.together.Together.teams;
 
 import com.diskree.achievetodo.networking.c2s.TeamRequest;
 import com.diskree.achievetodo.networking.s2c.ContributionView;
+import com.diskree.achievetodo.networking.s2c.RevivalView;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import java.util.*;
@@ -24,6 +25,14 @@ final class TeamMenu {
                                 if (result != null) Together.feedback(p, result);
                                 var response = view(p, request, result);
                                 ServerPlayNetworking.send(p, response);
+                                if (!response.members().isEmpty()
+                                        && ServerPlayNetworking.canSend(p, RevivalView.ID))
+                                    ServerPlayNetworking.send(
+                                            p,
+                                            Revival.view(
+                                                    p,
+                                                    teams().teamOf(p.getUUID()),
+                                                    response.sequence()));
                                 if (!response.members().isEmpty()
                                         && ServerPlayNetworking.canSend(p, ContributionView.ID)) {
                                     var score =
@@ -72,6 +81,9 @@ final class TeamMenu {
                 }
                 yield TeamService.Result.ok(Palette.text("Герб сохранён."));
             }
+            case BLESS -> AngelShrine.bless(p);
+            case ANGEL_PREVIEW -> AngelShrine.preview(p);
+            case REVIVE -> Revival.perform(p, team, value);
             case CREATE -> TeamService.create(value, p);
             case ACCEPT -> TeamCommands.accept(p, value);
             case DECLINE -> TeamCommands.decline(p, value);
