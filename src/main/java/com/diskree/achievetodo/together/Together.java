@@ -161,6 +161,7 @@ public final class Together {
         String name = p.getScoreboardName();
         if (store.teamOf(p.getUUID()) != null && !name.equals(store.names.put(p.getUUID(), name)))
             store.markDirty();
+        AdvancementSync.forget(p.getUUID());
         TeamService.onJoin(p);
         syncTeamCooldown(p);
         dirty.remove(p.getUUID());
@@ -215,15 +216,13 @@ public final class Together {
             syncCrest(p, team);
         int count = 0;
         if (team != null) {
+            AdvancementSync.forget(p.getUUID());
             count = AdvancementSync.completedCount(server, team);
             var badge = badges.get(team.id());
             if (badge == null || badge.tier() != AdvancementSync.frameTier(server, team, count))
                 publishBadge(server, team);
         } else {
-            for (var holder : server.getAdvancements().getAllAdvancements()) {
-                if (AdvancementSync.isSynced(holder)
-                        && p.getAdvancements().getOrStartProgress(holder).isDone()) count++;
-            }
+            count = AdvancementSync.soloCount(p);
         }
         if (store.standings.update(
                 team == null ? p.getUUID() : team.id(),
@@ -302,6 +301,7 @@ public final class Together {
                 });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> {
+                    AdvancementSync.forget(handler.player.getUUID());
                     crestTeams.remove(handler.player.getUUID());
                     event.protection.disconnect(handler.player.getUUID());
                     event.disconnect(handler.player);
@@ -317,6 +317,13 @@ public final class Together {
                             && event.schedule().active(java.time.Instant.now().getEpochSecond()))
                         player.setHealth(player.getMaxHealth());
                 });
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(
+                (server, resources, success) -> {
+                    if (!success) return;
+                    AdvancementSync.clearSolo();
+                    for (var team : store.all()) publishBadge(server, team);
+                    for (var player : server.getPlayerList().getPlayers()) changed(player);
+                });
         ServerLifecycleEvents.BEFORE_SAVE.register(
                 (s, flush, force) -> {
                     event.protection.checkpoint();
@@ -331,6 +338,7 @@ public final class Together {
                     store = null;
                     dirty.clear();
                     crestTeams.clear();
+                    AdvancementSync.clearSolo();
                     badges.clear();
                     bursts.clear();
                     milestones.clear();

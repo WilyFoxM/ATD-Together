@@ -17,7 +17,7 @@ final class GriffinAwakening {
     private final ClientLevel world;
     private final Vec3 center;
     private final float yaw;
-    private int age = -1, preview = -1;
+    private int age = -1;
     private final List<ShrineEffects.Ambience> sounds = new ArrayList<>(4);
 
     // Align the transients rather than the starts of the stereo recordings.
@@ -46,7 +46,7 @@ final class GriffinAwakening {
     }
 
     private int time() {
-        return preview >= 0 ? preview : age;
+        return age;
     }
 
     private void play(int tick) {
@@ -96,11 +96,8 @@ final class GriffinAwakening {
             if (time() >= 0 && time() < GriffinCue.DURATION && !StarRitual.visible(center))
                 play(time());
             if (age >= 0) age++;
-            if (preview >= 0 && ++preview >= GriffinCue.DURATION) preview = -1;
         }
-        // A standalone preview can outlive the 12-second animation because of the recorded reverb.
         return age < 0
-                && preview < 0
                 && sounds.stream().noneMatch(Minecraft.getInstance().getSoundManager()::isActive);
     }
 
@@ -108,7 +105,6 @@ final class GriffinAwakening {
         var s = scenes.get(post);
         if (s != null) {
             s.silence();
-            s.preview = -1;
             if (s.age >= 0) s.age = Math.max(s.age, GriffinCue.DURATION);
         }
     }
@@ -124,16 +120,6 @@ final class GriffinAwakening {
                                         () -> {
                                             var level = ctx.client().level;
                                             if (level == null) return;
-                                            if (cue.age() == GriffinCue.OFFERING) {
-                                                ctx.client()
-                                                        .gui
-                                                        .setScreen(new OfferingScreen(level, cue));
-                                                return;
-                                            }
-                                            if (cue.age() == GriffinCue.STAR) {
-                                                StarRitual.start(level, cue);
-                                                return;
-                                            }
                                             if (cue.age() == GriffinCue.REMOVE) {
                                                 StarRitual.stop(cue.post());
                                                 var old = scenes.remove(cue.post());
@@ -144,12 +130,7 @@ final class GriffinAwakening {
                                                     scenes.computeIfAbsent(
                                                             cue.post(),
                                                             p -> new GriffinAwakening(level, cue));
-                                            if (cue.age() == GriffinCue.PREVIEW) {
-                                                StarRitual.stop(cue.post());
-                                                GriffinJudgement.stop(cue.post());
-                                                scene.silence();
-                                                scene.preview = 0;
-                                            } else scene.age = cue.age();
+                                            scene.age = cue.age();
                                         }));
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, mc) -> {

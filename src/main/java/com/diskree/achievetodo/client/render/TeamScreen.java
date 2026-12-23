@@ -10,7 +10,6 @@ import com.diskree.achievetodo.networking.s2c.RevivalView;
 import com.diskree.achievetodo.networking.s2c.TeamView;
 import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import com.diskree.achievetodo.together.Crest;
-import com.diskree.achievetodo.together.Relic;
 import com.diskree.achievetodo.together.Team;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -51,7 +50,6 @@ final class TeamScreen extends Screen {
             INSET = 0xff201c1e;
     private static final int MANAGE_ROW = 80, ROW_STEP = 27;
 
-    private static java.util.function.Supplier<Screen> previewRequested;
     private static KeyMapping open;
     private static int sequence;
     private final ItemStack star = new ItemStack(Items.NETHER_STAR);
@@ -112,12 +110,6 @@ final class TeamScreen extends Screen {
                                         }));
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
-                    if (previewRequested != null) {
-                        var factory = previewRequested;
-                        previewRequested = null;
-                        if (client.player != null && client.gui.screen() == null)
-                            client.gui.setScreen(factory.get());
-                    }
                     while (open.consumeClick()) {
                         if (client.player != null
                                 && client.gui.screen() == null
@@ -145,23 +137,10 @@ final class TeamScreen extends Screen {
         client.gui.setScreen(screen);
     }
 
-    private boolean preview;
     private long opened = System.nanoTime();
 
-    static int previewAltar() {
-        return preview(
-                () -> {
-                    var screen = new TeamScreen();
-                    screen.sample(true);
-                    screen.fromAltar = true;
-                    screen.altarHearts = screen.revival.hearts();
-                    screen.page = Page.ALTAR;
-                    return screen;
-                });
-    }
-
     private boolean canDonate() {
-        return preview || fromAltar || (revival != null && revival.remoteRitual());
+        return fromAltar || (revival != null && revival.remoteRitual());
     }
 
     private void chooseAlly(Person member) {
@@ -169,101 +148,6 @@ final class TeamScreen extends Screen {
         ritual = new Ritual(revival);
         if (!canDonate()) ritual.free = true;
         navigate(Page.RITUAL);
-    }
-
-    static int previewRevival() {
-        return preview(
-                () -> {
-                    var screen = new TeamScreen();
-                    screen.sample(true);
-                    screen.selected = screen.view.members().get(2);
-                    screen.ritual = new Ritual(screen.revival);
-                    screen.page = Page.RITUAL;
-                    return screen;
-                });
-    }
-
-    static int preview() {
-        return preview(
-                () -> {
-                    var screen = new TeamScreen();
-                    screen.sample(false);
-                    return screen;
-                });
-    }
-
-    static int preview(java.util.function.Supplier<Screen> factory) {
-        Trailer.stop();
-        stopDemo();
-        previewRequested = factory;
-        return 1;
-    }
-
-    private void sample(boolean inTeam) {
-        preview = true;
-        revival =
-                inTeam
-                        ? new RevivalView(
-                                0,
-                                0,
-                                8,
-                                Relic.LIFE.bit()
-                                        | Relic.WARDEN.bit()
-                                        | Relic.MEDAL.bit()
-                                        | Relic.STONE.bit()
-                                        | Relic.ICE.bit(),
-                                java.util.List.of(-1, -1, 0))
-                        : null;
-        contributions = inTeam ? new ContributionView(0, java.util.List.of(21, 14, 7), 0, 0) : null;
-        opened = System.nanoTime();
-        var player = minecraft.player;
-
-        var members =
-                java.util.List.of(
-                        new Person(player.getUUID(), player.getScoreboardName(), true, true),
-                        new Person(new java.util.UUID(0, 2), "Ember", false, true),
-                        new Person(new java.util.UUID(0, 4), "Rowan", false, false));
-        view =
-                inTeam
-                        ? new TeamView(
-                                0,
-                                true,
-                                "",
-                                "preview",
-                                "Foxes",
-                                members,
-                                "",
-                                "",
-                                "",
-                                java.util.List.of(
-                                        new Person(new java.util.UUID(0, 5), "Hazel", false, true),
-                                        new Person(
-                                                new java.util.UUID(0, 6), "NorthWind", false, true),
-                                        new Person(new java.util.UUID(0, 7), "Birch", false, true),
-                                        new Person(new java.util.UUID(0, 8), "Copper", false, true),
-                                        new Person(
-                                                new java.util.UUID(0, 9), "Juniper", false, true)))
-                        : new TeamView(
-                                0,
-                                true,
-                                "",
-                                "",
-                                "",
-                                java.util.List.of(),
-                                "Foxes",
-                                "Ember",
-                                "sample",
-                                java.util.List.of());
-    }
-
-    static TeamScreen forTrailer(int width, int height) {
-        var screen = new TeamScreen();
-        screen.sample(true);
-        screen.revival = null;
-        screen.width = width;
-        screen.height = height;
-        screen.init();
-        return screen;
     }
 
     private boolean joined() {
@@ -279,13 +163,6 @@ final class TeamScreen extends Screen {
     }
 
     private void send(Action action, String value) {
-        if (preview) {
-            if (action != Action.PLAYERS) {
-                status = "Предпросмотр · изменения не сохраняются";
-                color = MUTED;
-            }
-            return;
-        }
         ticks = 0;
         if (!ClientPlayNetworking.canSend(TeamRequest.ID)) {
             status = "Обновите мод на сервере";
@@ -303,7 +180,7 @@ final class TeamScreen extends Screen {
     }
 
     private void drawCrest(GuiGraphicsExtractor g, int x, int y) {
-        if (preview || !hasCrest(view.teamId())) fox(g, x + 2, y + 2);
+        if (!hasCrest(view.teamId())) fox(g, x + 2, y + 2);
         else HeraldryArt.draw(g, crestPixels(), x, y, 1);
     }
 
@@ -312,8 +189,7 @@ final class TeamScreen extends Screen {
     }
 
     private void receiveContributions(ContributionView next) {
-        if (!preview
-                && joined()
+        if (joined()
                 && next.sequence() == view.sequence()
                 && next.points().size() == view.members().size()) contributions = next;
     }
@@ -325,8 +201,7 @@ final class TeamScreen extends Screen {
     }
 
     private void receiveRevival(RevivalView next) {
-        if (preview
-                || !joined()
+        if (!joined()
                 || view.sequence() != next.sequence()
                 || view.members().size() != next.delays().size()) return;
         var old = revival;
@@ -353,7 +228,7 @@ final class TeamScreen extends Screen {
     }
 
     private void receive(TeamView next) {
-        if (preview || next.sequence() != pending) return;
+        if (next.sequence() != pending) return;
         boolean changed =
                 view == null
                         || !view.teamId().equals(next.teamId())
@@ -384,9 +259,7 @@ final class TeamScreen extends Screen {
             page = Page.ALTAR;
         }
         if (submitted
-                && (sent == Action.BLESS
-                        || sent == Action.ANGEL_PREVIEW
-                        || (fromAltar && sent == Action.REVIVE))
+                && (sent == Action.BLESS || (fromAltar && sent == Action.REVIVE))
                 && next.ok()) {
             onClose();
             return;
@@ -405,7 +278,6 @@ final class TeamScreen extends Screen {
 
     @Override
     public void tick() {
-        if (preview) return;
         if (++ticks >= 160 && pending != 0) {
             pending = 0;
             status = "Сервер не ответил. Обновляем данные…";
@@ -449,12 +321,6 @@ final class TeamScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (preview && page == Page.HOME && event.key() == InputConstants.KEY_SPACE) {
-            status = "";
-            sample(!joined());
-            rebuildWidgets();
-            return true;
-        }
         if (event.isEscape() && page != Page.HOME) {
             back();
             return true;
@@ -510,37 +376,17 @@ final class TeamScreen extends Screen {
         switch (page) {
             case ALTAR -> {
                 boolean canHeal = !blessed && altarHearts > 0 && altarHearts < 10;
-                if (!preview && minecraft.player != null && minecraft.player.isCreative())
-                    button(
-                            10,
-                            176,
-                            146,
-                            "Показать ритуал",
-                            true,
-                            () -> send(Action.ANGEL_PREVIEW, ""));
-                else
-                    button(
-                                            10,
-                                            176,
-                                            146,
-                                            "Вернуть сердце",
-                                            true,
-                                            () -> {
-                                                if (preview) {
-                                                    blessed = true;
-                                                    altarHearts++;
-                                                    revival =
-                                                            new RevivalView(
-                                                                    0,
-                                                                    0,
-                                                                    altarHearts,
-                                                                    revival.mask(),
-                                                                    revival.delays());
-                                                    rebuildWidgets();
-                                                } else send(Action.BLESS, "");
-                                            })
-                                    .active =
-                            canHeal;
+                button(
+                                        10,
+                                        176,
+                                        146,
+                                        "Вернуть сердце",
+                                        true,
+                                        () -> {
+                                            send(Action.BLESS, "");
+                                        })
+                                .active =
+                        canHeal;
                 int row = 0;
                 for (int i = 0; i < view.members().size(); i++) {
                     var member = view.members().get(i);
@@ -571,7 +417,7 @@ final class TeamScreen extends Screen {
                         () -> {
                             pending = 0;
                             ticks = 60; // Refresh membership as soon as the player returns.
-                            minecraft.gui.setScreen(new RankingScreen(this, preview));
+                            minecraft.gui.setScreen(new RankingScreen(this));
                         });
                 button(
                         239,
@@ -580,7 +426,6 @@ final class TeamScreen extends Screen {
                         "Таймер",
                         false,
                         () -> {
-                            if (preview) return;
                             var connection = minecraft.getConnection();
                             if (connection != null) connection.sendCommand("together timer");
                             onClose();
@@ -698,8 +543,7 @@ final class TeamScreen extends Screen {
                             "Герб",
                             false,
                             () -> {
-                                if (preview) minecraft.gui.setScreen(new HeraldryScreen());
-                                else if (hasCrest(view.teamId()))
+                                if (hasCrest(view.teamId()))
                                     minecraft.gui.setScreen(
                                             new HeraldryScreen(this, view.name(), currentCrest()));
                                 else {
@@ -782,10 +626,7 @@ final class TeamScreen extends Screen {
                             "Возродить",
                             true,
                             () -> {
-                                if (preview) {
-                                    revivedAt = now();
-                                    navigate(Page.REVIVED);
-                                } else if (ritual.ready())
+                                if (ritual.ready())
                                     send(
                                             Action.REVIVE,
                                             selected.id()
@@ -794,9 +635,7 @@ final class TeamScreen extends Screen {
                                                     + "/"
                                                     + ritual.cost());
                             });
-            case REVIVED -> {
-                if (preview) button(10, 176, 146, "Повторить", true, () -> navigate(Page.RITUAL));
-            }
+            case REVIVED -> {}
             case CONFIRM ->
                     button(
                             164,
@@ -874,15 +713,7 @@ final class TeamScreen extends Screen {
             drawPage(g);
         }
         String feedback = changing() || (view == null && pending != 0) ? "Загрузка…" : status;
-        if (preview
-                && (page == Page.ALTAR
-                        || page == Page.RITUAL
-                        || page == Page.OFFER
-                        || page == Page.REVIVED)) {
-            feedback = "Предпросмотр · ресурсы не расходуются";
-            color = MUTED;
-        }
-        if (!preview && feedback.isEmpty()) drawError(g, font, WIDTH / 2, HEIGHT + 24, WIDTH);
+        if (feedback.isEmpty()) drawError(g, font, WIDTH / 2, HEIGHT + 24, WIDTH);
         if (!feedback.isEmpty()) {
             var lines = font.split(Component.literal(feedback), 286);
             for (int i = 0; i < Math.min(2, lines.size()); i++)
@@ -1174,8 +1005,7 @@ final class TeamScreen extends Screen {
     private void home(GuiGraphicsExtractor g) {
         TeamArt.frame(g, 10, 52, 146, 116, LINE);
         TeamArt.frame(g, 164, 52, 146, 116, LINE);
-        if (preview) progress(g, 42, 44, .68f, AbilityType.GET_INTO_BOAT);
-        else progress(g, progressCount(), threshold(), fraction(), nextAbility());
+        progress(g, progressCount(), threshold(), fraction(), nextAbility());
         if (joined()) roster(g);
         else invitations(g);
     }
@@ -1240,12 +1070,7 @@ final class TeamScreen extends Screen {
     }
 
     private void invitationIcon(GuiGraphicsExtractor g, int x, int y, boolean invited) {
-        int[] pixels =
-                !invited
-                        ? null
-                        : preview
-                                ? BadgeBook.sample("Foxes", 42)
-                                : BadgeBook.named(view.inviteTeam());
+        int[] pixels = !invited ? null : BadgeBook.named(view.inviteTeam());
         if (pixels == null) TeamArt.letter(g, x, y + 3, invited);
         else BadgeBook.draw(g, pixels, x, y, 20);
     }

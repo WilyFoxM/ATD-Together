@@ -5,10 +5,8 @@ import com.diskree.achievetodo.networking.s2c.GustCue;
 import com.diskree.achievetodo.networking.s2c.WindCue;
 import java.util.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.effect.*;
@@ -20,12 +18,10 @@ final class EagleShrine {
     private static final Set<BlockPos> posts = new HashSet<>();
     private static final Map<BlockPos, Long> cooldowns = new HashMap<>();
     private static final Map<UUID, Long> gustCooldowns = new HashMap<>();
-    // Temporary test destination. Never persist it in an event world.
-    private static BlockPos testTarget;
 
     private record Call(ServerPlayer player, ShrineSearch search, long deadline) {}
 
-    private static final Map<BlockPos, Call> calls = new LinkedHashMap<>();
+    private static final SequencedMap<BlockPos, Call> calls = new LinkedHashMap<>();
     private static final Map<BlockPos, Long> awake = new HashMap<>();
 
     static void clear() {
@@ -35,7 +31,6 @@ final class EagleShrine {
         posts.clear();
         gustCooldowns.clear();
         cooldowns.clear();
-        testTarget = null;
     }
 
     static void track(BlockPos pos) {
@@ -76,24 +71,6 @@ final class EagleShrine {
             }
         }
         if (distance < 26 * 26 && !p.isSpectator()) AngelShrine.award(p, "eagle");
-    }
-
-    static int target(CommandSourceStack source, boolean clear) {
-        if (source.getLevel().dimension() != Level.OVERWORLD) {
-            source.sendFailure(Component.literal("Выберите точку в Верхнем мире."));
-            return 0;
-        }
-        var pos = BlockPos.containing(source.getPosition());
-        if (!clear && !source.getLevel().getWorldBorder().isWithinBounds(pos)) return 0;
-        testTarget = clear ? null : pos;
-        source.sendSuccess(
-                () ->
-                        Palette.accent(
-                                clear
-                                        ? "Тестовая цель снята."
-                                        : "Тестовая цель Орла установлена до перезапуска."),
-                false);
-        return 1;
     }
 
     static int rotation(ServerLevel level, BlockPos post) {
@@ -152,10 +129,6 @@ final class EagleShrine {
         cooldowns.values().removeIf(until -> until <= now);
         if (cooldowns.containsKey(post)) return;
         if (calls.containsKey(post)) return;
-        if (testTarget != null) {
-            finish(level, p, post, testTarget);
-            return;
-        }
         var search = new ShrineSearch(level, post, ShrinePlacement.Kind.GRIFFIN);
         calls.put(post, new Call(p, search, now + 600));
         if (search.result() == null) p.sendOverlayMessage(Palette.text("Орёл ищет след Грифона…"));
@@ -165,8 +138,9 @@ final class EagleShrine {
         long now = level.getGameTime();
         if (now % 20 == 0) awake.values().removeIf(until -> until <= now);
         if (calls.isEmpty()) return;
-        var post = calls.keySet().iterator().next();
-        var call = calls.get(post);
+        var head = calls.firstEntry();
+        var post = head.getKey();
+        var call = head.getValue();
         var p = call.player;
         if (p.isRemoved()
                 || !p.isAlive()
@@ -181,7 +155,11 @@ final class EagleShrine {
         BlockPos target = null;
         try {
             if (now < call.deadline) {
-                if (!call.search.advance(level)) return;
+                if (!call.search.advance(level)) {
+                    // One search step per tick, without waiting behind another unloaded chunk.
+                    if (calls.size() > 1) calls.putLast(post, call);
+                    return;
+                }
                 target = call.search.result();
             }
         } catch (RuntimeException e) {
@@ -213,33 +191,5 @@ final class EagleShrine {
             if (cue.post().closerToCenterThan(viewer.position(), 112)
                     && ServerPlayNetworking.canSend(viewer, WindCue.ID))
                 ServerPlayNetworking.send(viewer, cue);
-    }
-
-    static int preview(ServerPlayer p, boolean awakening) {
-        if (p.level().dimension() != Level.OVERWORLD
-                || !ServerPlayNetworking.canSend(p, WindCue.ID)) return 0;
-        var post =
-                posts.stream()
-                        .filter(a -> a.closerToCenterThan(p.position(), 112))
-                        .min(Comparator.comparingDouble(a -> a.distToCenterSqr(p.position())))
-                        .orElse(null);
-        if (post == null) {
-            p.sendOverlayMessage(Palette.text("Подойдите к статуе Орла."));
-            return 0;
-        }
-        int rotation = rotation(p.level(), post);
-        if (rotation < 0) return 0;
-        float angle =
-                bearing(
-                        p.level(),
-                        post,
-                        testTarget != null ? testTarget : GriffinShrine.nearest(p.level(), post));
-        if (angle == WindCue.NONE) {
-            var look = p.getLookAngle();
-            angle = (float) Math.atan2(look.z, look.x);
-        }
-        ServerPlayNetworking.send(
-                p, new WindCue(post, rotation, awakening ? WindCue.NONE : angle, awakening));
-        return 1;
     }
 }

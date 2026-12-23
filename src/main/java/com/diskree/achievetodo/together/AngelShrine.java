@@ -367,15 +367,6 @@ final class AngelShrine {
         display(p, pos);
     }
 
-    static TeamService.Result preview(ServerPlayer p) {
-        var pos = nearby(p, 6);
-        if (!p.isCreative() || pos == null || cursed(p) || rituals.containsKey(pos))
-            return TeamService.Result.fail("Ритуал недоступен.");
-        display(p, pos);
-        return TeamService.Result.ok(Palette.text("Ритуал начался."))
-                .announced(List.of(p.getUUID()));
-    }
-
     private static void display(ServerPlayer p, BlockPos pos) {
         if (rituals.putIfAbsent(pos, p.level().getGameTime()) != null) return;
         AngelWatch.react(p.level(), pos, false);

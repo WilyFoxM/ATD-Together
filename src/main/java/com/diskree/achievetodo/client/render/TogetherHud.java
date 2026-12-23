@@ -51,14 +51,12 @@ public final class TogetherHud {
     private static final int CARD_HEIGHT = 36, COOLDOWN_HEIGHT = 15;
     private static int count = -1, previous, next, milestone, batch;
     private static AbilityType goal;
-    private static long awardAt, milestoneAt, demoAt;
+    private static long awardAt, milestoneAt;
     private static String actor = "";
     private static Component title = Component.empty();
-    private static int demoStep = -1;
     private static float fill = 0;
     private static long lastFrame, frameAt;
     private static AbilityType blocked;
-    private static boolean lockDemo;
     private static long lockedAt, lastAttempt;
     private static AbilityType lastBlocked;
     private static final int LOCK_DURATION = 2600;
@@ -145,7 +143,6 @@ public final class TogetherHud {
                 TogetherHudPayload.ID, (msg, ctx) -> ctx.client().execute(() -> receive(msg)));
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
-                    Trailer.stop();
                     count = -1;
                     BadgeBook.clear();
                     currentCrest = null;
@@ -154,95 +151,13 @@ public final class TogetherHud {
                     team = "";
                     cooldownUntil = safeguardUntil = 0;
                     goal = null;
-                    demoAt = lastFrame = 0;
+                    lastFrame = 0;
                     clearEvents();
                 });
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registry) ->
                         dispatcher.register(
                                 literal("atdhud")
-                                        .then(Trailer.command())
-                                        .then(
-                                                literal("angel")
-                                                        .then(
-                                                                literal("awaken")
-                                                                        .executes(
-                                                                                c ->
-                                                                                        AngelAwakening
-                                                                                                .preview()))
-                                                        .then(
-                                                                literal("ritual")
-                                                                        .executes(
-                                                                                c ->
-                                                                                        ShrineEffects
-                                                                                                .preview(
-                                                                                                        false)))
-                                                        .then(
-                                                                literal("wrath")
-                                                                        .executes(
-                                                                                c ->
-                                                                                        ShrineEffects
-                                                                                                .preview(
-                                                                                                        true))))
-                                        .then(
-                                                literal("start")
-                                                        .executes(
-                                                                c -> EventCeremony.preview(false)))
-                                        .then(
-                                                literal("finish")
-                                                        .executes(c -> EventCeremony.preview(true)))
-                                        .then(literal("menu").executes(c -> TeamScreen.preview()))
-                                        .then(
-                                                literal("heraldry")
-                                                        .executes(
-                                                                c ->
-                                                                        TeamScreen.preview(
-                                                                                HeraldryScreen
-                                                                                        ::new)))
-                                        .then(
-                                                literal("altar")
-                                                        .executes(c -> TeamScreen.previewAltar()))
-                                        .then(
-                                                literal("revive")
-                                                        .executes(c -> TeamScreen.previewRevival()))
-                                        .then(
-                                                literal("ranking")
-                                                        .executes(
-                                                                c ->
-                                                                        TeamScreen.preview(
-                                                                                RankingScreen
-                                                                                        ::new)))
-                                        .then(
-                                                literal("lock")
-                                                        .executes(
-                                                                c -> {
-                                                                    Trailer.stop();
-                                                                    stopDemo();
-                                                                    lockDemo = true;
-                                                                    blocked =
-                                                                            AbilityType.OPEN_CHEST;
-                                                                    lockedAt = now();
-                                                                    return 1;
-                                                                }))
-                                        .then(
-                                                literal("demo")
-                                                        .executes(
-                                                                c -> {
-                                                                    Trailer.stop();
-                                                                    clearEvents();
-                                                                    demoAt = now();
-                                                                    demoStep = -1;
-                                                                    return 1;
-                                                                }))
-                                        .then(
-                                                literal("stop")
-                                                        .executes(
-                                                                c -> {
-                                                                    demoAt = 0;
-                                                                    Trailer.stop();
-                                                                    clearEvents();
-                                                                    return 1;
-                                                                }))
                                         .then(
                                                 literal("toggle")
                                                         .executes(
@@ -309,11 +224,6 @@ public final class TogetherHud {
                         && !holder.id().getPath().startsWith("technical/"));
     }
 
-    static void stopDemo() {
-        demoAt = 0;
-        clearEvents();
-    }
-
     private static String error = "";
     private static long errorAt;
 
@@ -322,7 +232,6 @@ public final class TogetherHud {
         error = "";
 
         blocked = lastBlocked = null;
-        lockDemo = false;
         frameAt = awardAt = milestoneAt = 0;
         timing.reset();
         toastGeneration++;
@@ -344,8 +253,6 @@ public final class TogetherHud {
             return;
         }
         if (!msg.kind().equals("progress")) {
-            if (Trailer.active()) return;
-            if (demoAt != 0) stopDemo();
             String name = msg.actor();
             String heading = "Команда " + msg.team();
             var player = Minecraft.getInstance().player;
@@ -360,7 +267,6 @@ public final class TogetherHud {
                         error = text;
                         errorAt = now();
                         blocked = null;
-                        lockDemo = false;
                     }
                     return;
                 }
@@ -415,14 +321,9 @@ public final class TogetherHud {
             return;
         }
         int old = count;
-        if (!team.equals(msg.team()) && demoAt == 0) awardAt = milestoneAt = 0;
+        if (!team.equals(msg.team())) awardAt = milestoneAt = 0;
         boolean gained =
-                old >= 0
-                        && team.equals(msg.team())
-                        && msg.earned() > 0
-                        && msg.total() > old
-                        && demoAt == 0
-                        && !Trailer.active();
+                old >= 0 && team.equals(msg.team()) && msg.earned() > 0 && msg.total() > old;
         team = msg.team();
         if (!team.isEmpty()) cooldownUntil = 0;
         count = msg.total();
@@ -573,7 +474,7 @@ public final class TogetherHud {
                             "Меню команды · 5 мин",
                             ItemStack.EMPTY,
                             true);
-            toast.badge = demoAt != 0 ? BadgeBook.sample(teamName, 250) : BadgeBook.named(teamName);
+            toast.badge = BadgeBook.named(teamName);
             return toast;
         }
 
@@ -640,7 +541,7 @@ public final class TogetherHud {
     private static int bossClearance(Minecraft client, int width, float panelWidth) {
         if (width >= 2 * (panelWidth + 178)) return 0;
         var overlay = (BossOverlayAccessor) client.gui.hud.getBossOverlay();
-        int bars = Math.max(demoAt != 0 ? 1 : 0, overlay.together$events().size());
+        int bars = overlay.together$events().size();
         // Vanilla stops adding rows at one third of the screen.
         int maxRows =
                 Math.max(1, Math.ceilDiv(client.getWindow().getGuiScaledHeight() / 3 - 12, 19));
@@ -652,7 +553,7 @@ public final class TogetherHud {
         if (mc.player == null || mc.gui.screen() != null) return TOP_MARGIN;
         boolean effects = !mc.player.getActiveEffects().isEmpty();
         int top = Math.max(effects ? 56 : TOP_MARGIN, bossClearance(mc, width, 160));
-        if ((visible && count >= 0 || demoAt != 0) && !hudHidden(mc)) {
+        if ((visible && count >= 0) && !hudHidden(mc)) {
             float zoom = Math.min(scale / 100f, (width - 16) / 150f);
             if (right || width < 172 + 150 * zoom)
                 top =
@@ -666,30 +567,6 @@ public final class TogetherHud {
                                         + 4);
         }
         return top;
-    }
-
-    private static void preview(long time) {
-        long age = time - demoAt;
-        int step = (int) (age / 3500);
-        if (age >= 14000) step = age >= 21000 ? 7 : 4 + (int) Math.min(2, (age - 14000) / 800);
-        if (step == demoStep) return;
-        demoStep = step;
-        switch (step) {
-            case 0 -> award("FoxBeta", Component.literal("Горячая штучка"), 1);
-            case 1 -> award("", Component.empty(), 4);
-            case 2 -> unlock(AbilityType.GET_INTO_BOAT, 1);
-            case 3 -> {
-                unlock(AbilityType.OPEN_CHEST, 1);
-                celebrate(250);
-            }
-            case 4 -> social("member:FoxBeta", "FoxBeta", "Команда Foxes", "FoxBeta в команде");
-            case 5 -> unlock(AbilityType.SPRINT, 1);
-            case 6 -> invite("FoxBeta", "Foxes");
-            default -> {
-                demoAt = 0;
-                clearEvents();
-            }
-        }
     }
 
     static boolean drawError(
@@ -715,8 +592,7 @@ public final class TogetherHud {
         long time = now();
         // Coalesce client/server echoes and held keys, even after the card slides away.
         if (ability != lastBlocked || time - lastAttempt > 450) {
-            if (lockDemo || ability != blocked || time - lockedAt >= LOCK_DURATION) {
-                lockDemo = false;
+            if (ability != blocked || time - lockedAt >= LOCK_DURATION) {
                 error = "";
                 blocked = ability;
                 lockedAt = time;
@@ -730,10 +606,9 @@ public final class TogetherHud {
     private static void drawLock(GuiGraphicsExtractor g, Font font, long time) {
         if (blocked == null) return;
         long age = time - lockedAt;
-        var card = lockDemo ? new LockCard(blocked, 12, 20) : LockCard.current(blocked);
+        var card = LockCard.current(blocked);
         if (age >= LOCK_DURATION || card == null) {
             blocked = null;
-            lockDemo = false;
             return;
         }
         boolean reward = awardAt != 0 && time - awardAt < 3100;
@@ -757,8 +632,6 @@ public final class TogetherHud {
                 || hudHidden(mc)) return;
         long time = now();
         boolean ceremony = mc.gui.screen() == null && EventCeremony.draw(g, mc, time);
-        if (demoAt != 0) preview(time);
-        boolean demo = demoAt != 0;
         boolean rewardVisible = !ceremony && awardAt != 0 && time - awardAt < 3100;
         if (!drawError(
                 g,
@@ -766,18 +639,12 @@ public final class TogetherHud {
                 g.guiWidth() / 2,
                 g.guiHeight() - (rewardVisible ? 98 : 73),
                 Math.min(300, g.guiWidth() - 16))) drawLock(g, mc.font, time);
-        if (ceremony || (!demo && count < 0)) return;
+        if (ceremony || count < 0) return;
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight();
-        String label = demo ? "Foxes" : team.isEmpty() ? "Соло" : team;
-        if (demo
-                && ((BossOverlayAccessor) mc.gui.hud.getBossOverlay())
-                        .together$events()
-                        .isEmpty()) {
-            EventRibbon.demo(g, font, time - demoAt);
-        }
+        String label = team.isEmpty() ? "Соло" : team;
         boolean showMilestone = milestoneAt != 0 && time - milestoneAt < 3300;
-        if (visible || demo) {
+        if (visible) {
             float zoom = Math.min(scale / 100f, (w - 16) / 150f);
             boolean effects = !mc.player.getActiveEffects().isEmpty();
             int x = right ? Math.round(w - 8 - 150 * zoom) : 8;
@@ -787,45 +654,13 @@ public final class TogetherHud {
             pose.translate(x, y);
             pose.scale(zoom, zoom);
 
-            String score =
-                    (demo
-                                    ? switch (demoStep) {
-                                        case 0 -> 143;
-                                        case 1 -> 147;
-                                        case 2 -> 150;
-                                        default -> 250;
-                                    }
-                                    : count)
-                            + " ◆";
-            float target =
-                    demo
-                            ? switch (demoStep) {
-                                case 0 -> .53f;
-                                case 1 -> .80f;
-                                default -> 1f;
-                            }
-                            : fraction();
+            String score = count + " ◆";
+            float target = fraction();
             fill += (target - fill) * Math.clamp((time - lastFrame) / 145f, 0f, 1f);
             lastFrame = time;
-            String hint =
-                    demo
-                            ? switch (demoStep) {
-                                case 0 -> "До лодки · ещё 7";
-                                case 1 -> "До лодки · ещё 3";
-                                case 2 -> "Лодки открыты";
-                                default -> "Веха достигнута";
-                            }
-                            : goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
-            String left = demo || goal == null ? "" : " · ещё " + (next - count);
-            progressCard(
-                    g,
-                    font,
-                    demo ? "Foxes · демо" : label,
-                    score,
-                    fill,
-                    hint,
-                    left,
-                    cooldownSeconds(time));
+            String hint = goal == null ? "Все пороги пройдены" : goal.getTitle().getString();
+            String left = goal == null ? "" : " · ещё " + (next - count);
+            progressCard(g, font, label, score, fill, hint, left, cooldownSeconds(time));
             pose.popMatrix();
         }
         if (awardAt != 0 && time - awardAt < 3100) {
@@ -848,7 +683,7 @@ public final class TogetherHud {
     }
 
     private static int cooldownSeconds(long time) {
-        if (demoAt != 0 || !team.isEmpty() || cooldownUntil == 0 || time >= cooldownUntil) return 0;
+        if (!team.isEmpty() || cooldownUntil == 0 || time >= cooldownUntil) return 0;
         return (int) Math.ceilDiv(cooldownUntil - time, 1000L);
     }
 
@@ -860,11 +695,10 @@ public final class TogetherHud {
     }
 
     private static boolean showStar() {
-        return demoAt == 0 && !Trailer.active() && StarCompass.active();
+        return StarCompass.active();
     }
 
     private static int safeSeconds() {
-        if (demoAt != 0 || Trailer.active()) return 0;
         return (int) Math.max(0, Math.ceilDiv(safeguardUntil - now(), 1000L));
     }
 
@@ -919,16 +753,10 @@ public final class TogetherHud {
                             + (seconds > 0 ? COOLDOWN_HEIGHT : 0)
                             + (safe > 0 ? COOLDOWN_HEIGHT : 0));
         TeamArt.frame(g, 4, 6, 24, 25, 0xffbc864c);
-        if (currentCrest != null && !team.isEmpty() && demoAt == 0 && !Trailer.active())
-            HeraldryArt.draw(g, crestPixels(), 6, 8, 1);
+        if (currentCrest != null && !team.isEmpty()) HeraldryArt.draw(g, crestPixels(), 6, 8, 1);
         else fox(g, 8, 10);
         long age = now() - frameAt;
-        if (frameAt != 0
-                && age >= 0
-                && age < 1800
-                && !team.isEmpty()
-                && demoAt == 0
-                && !Trailer.active()) {
+        if (frameAt != 0 && age >= 0 && age < 1800 && !team.isEmpty()) {
             int tint = HeraldryArt.METALS[HeraldryScreen.tierFor(count)];
             int distance = 10 + (int) (age / 400);
             for (int i = 0; i < 4; i++) {
@@ -974,10 +802,7 @@ public final class TogetherHud {
             TeamArt.diamond(g, anchor, y - 10, GOLD);
         }
         g.centeredText(font, label, w / 2, y - 14, TEXT);
-        int[] pixels =
-                demoAt != 0 || Trailer.active()
-                        ? BadgeBook.sample("Foxes", milestone)
-                        : team.isEmpty() ? null : BadgeBook.named(label);
+        int[] pixels = team.isEmpty() ? null : BadgeBook.named(label);
         if (pixels != null) BadgeBook.draw(g, pixels, w / 2 - 13, y - 44, 26);
         var pose = g.pose();
         pose.pushMatrix();

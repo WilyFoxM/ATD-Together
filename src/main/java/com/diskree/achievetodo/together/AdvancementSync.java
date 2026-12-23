@@ -53,6 +53,37 @@ public final class AdvancementSync {
         progress.award(reward, "visit");
     }
 
+    // A login or a silent team reset seeds the set once. Ordinary criterion changes
+    // update only their own advancement, including multi-criterion and OR requirements.
+    private static final Map<UUID, Set<Identifier>> solo = new HashMap<>();
+
+    static void forget(UUID id) {
+        solo.remove(id);
+    }
+
+    static void clearSolo() {
+        solo.clear();
+    }
+
+    static int soloCount(ServerPlayer player) {
+        return solo.computeIfAbsent(
+                        player.getUUID(),
+                        id -> {
+                            var completed = new java.util.HashSet<Identifier>();
+                            var tracker = player.getAdvancements();
+                            for (var holder :
+                                    player.level()
+                                            .getServer()
+                                            .getAdvancements()
+                                            .getAllAdvancements()) {
+                                if (isSynced(holder) && tracker.getOrStartProgress(holder).isDone())
+                                    completed.add(holder.id());
+                            }
+                            return completed;
+                        })
+                .size();
+    }
+
     private static int silentDepth;
 
     private AdvancementSync() {}
@@ -113,11 +144,13 @@ public final class AdvancementSync {
         if (isSilent() || !isSynced(holder)) {
             return;
         }
-        Together.changed(player);
         TeamStore store = Together.teams();
         Team team = store.teamOf(player.getUUID());
         if (team == null) {
             if (player.getAdvancements().getOrStartProgress(holder).isDone()) {
+                var known = solo.get(player.getUUID());
+                if (known != null && !known.add(holder.id())) return;
+                Together.changed(player);
                 Together.earned(player, player, holder.value().display().orElseThrow().title());
                 if (JOURNEY.contains(holder.id())) completeJourney(player);
             }
@@ -128,15 +161,18 @@ public final class AdvancementSync {
         if (team.grant(id, criterion)) {
             store.markDirty();
         }
-        for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
-            Together.changed(mate);
+
+        var mates = onlineMates(player.level().getServer(), team, player.getUUID());
+        for (ServerPlayer mate : mates) {
             silently(() -> mate.getAdvancements().award(holder, criterion));
         }
         if (!wasDone && isDone(team, holder)) {
+            Together.changed(player);
+            for (var member : mates) Together.changed(member);
             team.credit(id, player.getUUID());
             var title = holder.value().display().orElseThrow().title();
             Together.earned(player, player, title);
-            for (var mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
+            for (var mate : mates) {
                 Together.earned(mate, player, title);
             }
             Together.LOGGER.info(
@@ -152,18 +188,23 @@ public final class AdvancementSync {
         if (isSilent() || !isSynced(holder)) {
             return;
         }
-        Together.changed(player);
         TeamStore store = Together.teams();
         Team team = store.teamOf(player.getUUID());
         if (team == null) {
+            var known = solo.get(player.getUUID());
+            if (!player.getAdvancements().getOrStartProgress(holder).isDone()
+                    && (known == null || known.remove(holder.id()))) Together.changed(player);
             return;
         }
+        boolean wasDone = isDone(team, holder);
         if (team.revoke(holder.id().toString(), criterion)) {
             if (!isDone(team, holder)) team.removeCredit(holder.id().toString());
             store.markDirty();
         }
+        boolean lost = wasDone && !isDone(team, holder);
+        if (lost) Together.changed(player);
         for (ServerPlayer mate : onlineMates(player.level().getServer(), team, player.getUUID())) {
-            Together.changed(mate);
+            if (lost) Together.changed(mate);
             silently(() -> mate.getAdvancements().revoke(holder, criterion));
         }
     }
@@ -173,6 +214,7 @@ public final class AdvancementSync {
      * == null} this is a full reset of shared advancements.
      */
     public static void mirror(ServerPlayer player, @Nullable Team team) {
+        forget(player.getUUID());
         MinecraftServer server = player.level().getServer();
         Together.changed(player);
         PlayerAdvancements advancements = player.getAdvancements();
@@ -185,14 +227,17 @@ public final class AdvancementSync {
                         Set<String> target =
                                 team == null ? Set.of() : team.criteria(holder.id().toString());
                         AdvancementProgress progress = advancements.getOrStartProgress(holder);
-                        for (String done : copy(progress.getCompletedCriteria())) {
-                            if (!target.contains(done)) {
-                                advancements.revoke(holder, done);
+                        if (progress.hasProgress())
+                            for (String done : copy(progress.getCompletedCriteria())) {
+                                if (!target.contains(done)) {
+                                    advancements.revoke(holder, done);
+                                }
                             }
-                        }
                         for (String criterion : target) {
                             if (holder.value().criteria().containsKey(criterion)) {
-                                advancements.award(holder, criterion);
+                                var existing = progress.getCriterion(criterion);
+                                if (existing == null || !existing.isDone())
+                                    advancements.award(holder, criterion);
                             }
                         }
                     }
@@ -217,12 +262,11 @@ public final class AdvancementSync {
             if (!isSynced(holder)) {
                 continue;
             }
-            Set<String> done =
-                    new LinkedHashSet<>(
-                            copy(advancements.getOrStartProgress(holder).getCompletedCriteria()));
-            if (!done.isEmpty()) {
-                out.put(holder.id().toString(), done);
-            }
+            var progress = advancements.getOrStartProgress(holder);
+            if (!progress.hasProgress()) continue;
+            Set<String> done = new LinkedHashSet<>();
+            progress.getCompletedCriteria().forEach(done::add);
+            if (!done.isEmpty()) out.put(holder.id().toString(), done);
         }
         return out;
     }
@@ -230,17 +274,6 @@ public final class AdvancementSync {
     /** Number of shared advancements the team has completed. */
     public static int completedCount(MinecraftServer server, Team team) {
         return team.score(server.getAdvancements()).total();
-    }
-
-    /** Total number of shared advancements on the server. */
-    public static int totalCount(MinecraftServer server) {
-        int count = 0;
-        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-            if (isSynced(holder)) {
-                count++;
-            }
-        }
-        return count;
     }
 
     static boolean isDone(Team team, AdvancementHolder holder) {

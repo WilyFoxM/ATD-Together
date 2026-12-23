@@ -4,9 +4,7 @@ import static com.diskree.achievetodo.client.render.TogetherHud.GOLD;
 
 import com.diskree.achievetodo.together.Palette;
 import java.util.regex.Pattern;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
 
 public final class EventRibbon {
@@ -43,12 +41,7 @@ public final class EventRibbon {
         int start = title.indexOf("№1 [");
         int end = title.indexOf(']', start + 4);
         String team = start >= 0 && end > start + 4 ? title.substring(start + 4, end) : "";
-        var pixels =
-                team.isEmpty()
-                        ? null
-                        : title.startsWith("Демо")
-                                ? BadgeBook.sample(team, 250)
-                                : BadgeBook.named(team);
+        var pixels = team.isEmpty() ? null : BadgeBook.named(team);
         int half = Math.max(94, titleWidth / 2 + (pixels == null ? 17 : 24));
         int tint =
                 switch (color) {
@@ -73,26 +66,5 @@ public final class EventRibbon {
                 progress,
                 12,
                 tint);
-    }
-
-    static void demo(GuiGraphicsExtractor g, Font font, long age) {
-        int seconds = 45 - (int) (age / 1000);
-        Component title =
-                Palette.text("Демо · 00:" + seconds)
-                        .append(Palette.muted("  |  "))
-                        .append(Palette.accent("№1 "))
-                        .append(Palette.text("[Foxes]"))
-                        .append(Palette.accent(" 250 ◆"));
-        int center = g.guiWidth() / 2;
-        int width = font.width(title);
-        draw(
-                g,
-                center,
-                TogetherHud.TOP_MARGIN + 12,
-                width,
-                seconds / 60f,
-                seconds > 30 ? BossEvent.BossBarColor.GREEN : BossEvent.BossBarColor.YELLOW,
-                title.getString());
-        g.text(font, title, center - width / 2, TogetherHud.TOP_MARGIN + 3, -1);
     }
 }

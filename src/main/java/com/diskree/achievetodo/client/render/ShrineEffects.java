@@ -26,7 +26,7 @@ final class ShrineEffects {
         GriffinAwakening.register();
         WindEffects.register();
         ClientPlayNetworking.registerGlobalReceiver(
-                ShrineCue.ID, (cue, ctx) -> ctx.client().execute(() -> start(cue, false)));
+                ShrineCue.ID, (cue, ctx) -> ctx.client().execute(() -> start(cue)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
         ClientTickEvents.END_CLIENT_TICK.register(
                 mc -> {
@@ -99,19 +99,7 @@ final class ShrineEffects {
         scenes.clear();
     }
 
-    static int preview(boolean wrath) {
-        var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return 0;
-        var pos =
-                mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                        ? hit.getBlockPos()
-                        : mc.player.blockPosition().relative(mc.player.getDirection(), 5);
-        AngelAwakening.react(pos, wrath);
-        start(new ShrineCue(pos, wrath), true);
-        return 1;
-    }
-
-    private static void start(ShrineCue cue, boolean preview) {
+    private static void start(ShrineCue cue) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
         if (level != world) {
@@ -120,13 +108,13 @@ final class ShrineEffects {
         }
         for (var it = scenes.iterator(); it.hasNext(); ) {
             var scene = it.next();
-            if (preview ? scene.preview : scene.cue.pos().equals(cue.pos())) {
+            if (scene.cue.pos().equals(cue.pos())) {
                 scene.silence();
                 it.remove();
             }
         }
         if (scenes.size() >= 4) scenes.removeFirst().silence();
-        scenes.add(new Scene(cue, preview));
+        scenes.add(new Scene(cue));
     }
 
     // Preserve the recorded stereo field. The short vanilla transients localize the source.
@@ -173,14 +161,12 @@ final class ShrineEffects {
 
     private static final class Scene {
         final ShrineCue cue;
-        final boolean preview;
         final Vec3 center;
         int ticks;
         final List<Ambience> tracks = new ArrayList<>(2);
 
-        Scene(ShrineCue cue, boolean preview) {
+        Scene(ShrineCue cue) {
             this.cue = cue;
-            this.preview = preview;
             center = Vec3.atCenterOf(cue.pos());
         }
 
@@ -206,7 +192,6 @@ final class ShrineEffects {
                     case 0 -> {
                         playTrack("ominous", .43f);
                         sound(SoundEvents.GLASS_BREAK, .46f, .65f);
-                        if (preview) sound(SoundEvents.TRIDENT_THUNDER.value(), .4f, .8f);
                     }
                     case 9 -> playTrack("horror", .66f);
                     case 17, 36 -> sound(SoundEvents.WARDEN_HEARTBEAT, .5f, .85f);

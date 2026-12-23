@@ -1,7 +1,6 @@
 package com.diskree.achievetodo.together;
 
 import com.diskree.achievetodo.AchieveToDoMod;
-import com.diskree.achievetodo.networking.s2c.GriffinCue;
 import java.util.*;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.attachment.v1.*;
@@ -125,14 +124,6 @@ final class GriffinShrine {
                                         && level.getBlockState(p).is(star))
                 .min(Comparator.comparingDouble(p -> p.distSqr(origin)))
                 .orElse(null);
-    }
-
-    static int preview(ServerPlayer player) {
-        return GriffinWatch.preview(player, loaded, GriffinCue.PREVIEW);
-    }
-
-    static int starPreview(ServerPlayer player, boolean menu) {
-        return GriffinWatch.preview(player, loaded, menu ? GriffinCue.OFFERING : GriffinCue.STAR);
     }
 
     static void discover(ServerPlayer player) {

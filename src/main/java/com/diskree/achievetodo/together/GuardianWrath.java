@@ -9,7 +9,6 @@ import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.*;
-import net.minecraft.world.level.Level;
 
 final class GuardianWrath {
     private GuardianWrath() {}
@@ -83,20 +82,5 @@ final class GuardianWrath {
                     && ServerPlayNetworking.canSend(viewer, WrathCue.ID))
                 ServerPlayNetworking.send(viewer, cue);
         return true;
-    }
-
-    static int preview(ServerPlayer p) {
-        var level = p.level();
-        var post =
-                level.dimension() == Level.OVERWORLD
-                        ? GriffinShrine.nearbyPost(level, p.blockPosition(), GriffinCue.RADIUS)
-                        : null;
-        int yaw = post == null ? -1 : GriffinWatch.orientation(level, post);
-        if (yaw < 0 || !ServerPlayNetworking.canSend(p, WrathCue.ID)) {
-            p.sendOverlayMessage(Palette.text("Подойдите к загруженной статуе Грифона."));
-            return 0;
-        }
-        ServerPlayNetworking.send(p, new WrathCue(post, yaw, post, -1));
-        return 1;
     }
 }

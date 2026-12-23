@@ -276,46 +276,6 @@ final class TeamCommands {
                                 c ->
                                         ShrinePlacement.spawn(
                                                 c.getSource(), ShrinePlacement.Kind.EAGLE)));
-        admin.then(
-                literal("griffintarget")
-                        .executes(c -> EagleShrine.target(c.getSource(), false))
-                        .then(
-                                literal("clear")
-                                        .executes(c -> EagleShrine.target(c.getSource(), true))));
-        admin.then(
-                literal("griffinwrathpreview")
-                        .executes(
-                                c -> GuardianWrath.preview(c.getSource().getPlayerOrException())));
-        admin.then(
-                literal("starpreview")
-                        .executes(
-                                c ->
-                                        GriffinShrine.starPreview(
-                                                c.getSource().getPlayerOrException(), true))
-                        .then(
-                                literal("ritual")
-                                        .executes(
-                                                c ->
-                                                        GriffinShrine.starPreview(
-                                                                c.getSource()
-                                                                        .getPlayerOrException(),
-                                                                false))));
-        admin.then(
-                literal("griffinpreview")
-                        .executes(
-                                c -> GriffinShrine.preview(c.getSource().getPlayerOrException())));
-        admin.then(
-                literal("eaglepreview")
-                        .executes(
-                                c ->
-                                        EagleShrine.preview(
-                                                c.getSource().getPlayerOrException(), true)));
-        admin.then(
-                literal("windpreview")
-                        .executes(
-                                c ->
-                                        EagleShrine.preview(
-                                                c.getSource().getPlayerOrException(), false)));
         dispatcher.register(root.then(admin));
     }
 

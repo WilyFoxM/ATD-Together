@@ -82,7 +82,6 @@ final class TeamMenu {
                 yield TeamService.Result.ok(Palette.text("Герб сохранён."));
             }
             case BLESS -> AngelShrine.bless(p);
-            case ANGEL_PREVIEW -> AngelShrine.preview(p);
             case REVIVE -> Revival.perform(p, team, value);
             case CREATE -> TeamService.create(value, p);
             case ACCEPT -> TeamCommands.accept(p, value);

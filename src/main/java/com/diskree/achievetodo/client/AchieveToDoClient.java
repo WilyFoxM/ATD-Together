@@ -1,10 +1,9 @@
 package com.diskree.achievetodo.client;
 
 import com.diskree.achievetodo.AchieveToDoMod;
-import com.diskree.achievetodo.client.render.VisionOverlay;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import com.diskree.achievetodo.ability.*;
 import com.diskree.achievetodo.client.gui.LockedLandmarkBox;
+import com.diskree.achievetodo.client.render.VisionOverlay;
 import com.diskree.achievetodo.networking.c2s.DemystifyAbilityPayload;
 import com.diskree.achievetodo.networking.s2c.*;
 import com.diskree.achievetodo.server.Constants;
@@ -12,9 +11,12 @@ import com.diskree.achievetodo.tracking.TrackedNearbyEntitiesType;
 import com.diskree.achievetodo.tracking.TrackedScoreType;
 import com.diskree.achievetodo.tracking.TrackedStatisticsDataType;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import java.util.*;
+import java.util.stream.Collectors;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -28,19 +30,20 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
-import java.util.stream.Collectors;
-
 public class AchieveToDoClient implements ClientModInitializer {
 
     private static Map<AbilityType, Integer> abilitiesConfiguration;
     private static int obtainedAdvancementsCount = Integer.MIN_VALUE;
 
-    private static final Map<LandmarkType, Set<DimensionalBlockBox>> lockedLandmarkBlockBoxes = new HashMap<>();
+    private static final Map<LandmarkType, Set<DimensionalBlockBox>> lockedLandmarkBlockBoxes =
+            new HashMap<>();
+    private static boolean landmarksDirty;
     private static List<LockedLandmarkBox> lockedLandmarkBoxes = new ArrayList<>();
 
-    private static final Map<TrackedScoreType, Integer> trackedScores = new Object2IntOpenHashMap<>();
-    private static final Map<TrackedStatisticsDataType, Integer> trackedStatisticsData = new Object2IntOpenHashMap<>();
+    private static final Map<TrackedScoreType, Integer> trackedScores =
+            new Object2IntOpenHashMap<>();
+    private static final Map<TrackedStatisticsDataType, Integer> trackedStatisticsData =
+            new Object2IntOpenHashMap<>();
 
     private static final List<List<AbilityType>> abilityRows = new ArrayList<>();
 
@@ -65,6 +68,10 @@ public class AchieveToDoClient implements ClientModInitializer {
     }
 
     public static List<LockedLandmarkBox> getLockedLandmarkBoxes() {
+        if (landmarksDirty && abilitiesConfiguration != null) {
+            calculateLockedLandmarkBoxes();
+            landmarksDirty = false;
+        }
         return lockedLandmarkBoxes;
     }
 
@@ -88,11 +95,12 @@ public class AchieveToDoClient implements ClientModInitializer {
             trackedMap.put(entityType, babyAndAdultMap);
         }
         int entitiesCount = 0;
-        List<Entity> entities = player.level().getEntities(
-            EntityTypeTest.forClass(Entity.class),
-            area,
-            entity -> trackedEntities.contains(entity.getType())
-        );
+        List<Entity> entities =
+                player.level()
+                        .getEntities(
+                                EntityTypeTest.forClass(Entity.class),
+                                area,
+                                entity -> trackedEntities.contains(entity.getType()));
         for (Entity entity : entities) {
             if (entity instanceof LivingEntity livingEntity) {
                 if (playerPos.distanceTo(entity.position()) > radius) {
@@ -120,94 +128,147 @@ public class AchieveToDoClient implements ClientModInitializer {
         registerPayloads();
         com.diskree.achievetodo.client.render.TogetherHud.register();
 
-        HudElementRegistry.addFirst(AchieveToDoMod.getIdentifier("vision_overlay"), new VisionOverlay());
+        HudElementRegistry.addFirst(
+                AchieveToDoMod.getIdentifier("vision_overlay"), new VisionOverlay());
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            abilitiesConfiguration = null;
-            obtainedAdvancementsCount = Integer.MIN_VALUE;
-            lockedLandmarkBlockBoxes.clear();
-            lockedLandmarkBoxes.clear();
-            trackedScores.clear();
-            trackedStatisticsData.clear();
-        });
+        ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> {
+                    abilitiesConfiguration = null;
+                    obtainedAdvancementsCount = Integer.MIN_VALUE;
+                    lockedLandmarkBlockBoxes.clear();
+                    lockedLandmarkBoxes.clear();
+                    landmarksDirty = false;
+                    trackedScores.clear();
+                    trackedStatisticsData.clear();
+                });
     }
 
     private void registerPayloads() {
-        ClientPlayNetworking.registerGlobalReceiver(SyncAbilitiesConfigurationPayload.ID, (payload, context) ->
-            context.client().execute(() -> {
-                abilitiesConfiguration = payload.abilitiesConfiguration();
-                abilityRows.clear();
-                calculateLockedLandmarkBoxes();
-            })
-        );
-        ClientPlayNetworking.registerGlobalReceiver(SyncObtainedAdvancementsCountPayload.ID, (payload, context) ->
-            context.client().execute(() -> obtainedAdvancementsCount = payload.obtainedAdvancementsCount())
-        );
-        ClientPlayNetworking.registerGlobalReceiver(LandmarksLockedStatusChangedPayload.ID, (payload, context) ->
-            context.client().execute(() -> {
-                boolean isChanged = false;
-                for (var entry : payload.landmarks().entrySet()) {
-                    LandmarkType landmarkType = entry.getKey();
-                    if (payload.isLocked()) {
-                        if (lockedLandmarkBlockBoxes
-                            .computeIfAbsent(landmarkType, k -> new HashSet<>())
-                            .addAll(entry.getValue())
-                        ) {
-                            isChanged = true;
-                        }
-                    } else {
-                        Set<DimensionalBlockBox> dimensionalBoxes = lockedLandmarkBlockBoxes.get(landmarkType);
-                        if (dimensionalBoxes != null && dimensionalBoxes.removeAll(entry.getValue())) {
-                            isChanged = true;
-                            if (dimensionalBoxes.isEmpty()) {
-                                lockedLandmarkBlockBoxes.remove(landmarkType);
-                            }
-                        }
-                    }
-                }
-                if (isChanged) {
-                    calculateLockedLandmarkBoxes();
-                }
-            })
-        );
-        ClientPlayNetworking.registerGlobalReceiver(LandmarkTypesUnlockedPayload.ID, (payload, context) ->
-            context.client().execute(() -> {
-                boolean isChanged = false;
-                for (LandmarkType landmarkType : payload.unlockedLandmarkTypes()) {
-                    if (lockedLandmarkBlockBoxes.remove(landmarkType) != null) {
-                        isChanged = true;
-                    }
-                }
-                if (isChanged) {
-                    calculateLockedLandmarkBoxes();
-                }
-            })
-        );
-        ClientPlayNetworking.registerGlobalReceiver(LockedLandmarkResizedPayload.ID, (payload, context) ->
-            context.client().execute(() -> {
-                Set<DimensionalBlockBox> dimensionalBlockBoxes = lockedLandmarkBlockBoxes.get(payload.landmarkType());
-                DimensionType dimensionType = payload.dimensionType();
-                if (dimensionalBlockBoxes.remove(new DimensionalBlockBox(dimensionType, payload.oldBlockBox()))) {
-                    dimensionalBlockBoxes.add(new DimensionalBlockBox(dimensionType, payload.newBlockBox()));
-                    calculateLockedLandmarkBoxes();
-                }
-            })
-        );
-        ClientPlayNetworking.registerGlobalReceiver(ScoreProgressChangedPayload.ID, (payload, context) ->
-            context.client().execute(() -> trackedScores.put(payload.progressType(), payload.progress()))
-        );
-        ClientPlayNetworking.registerGlobalReceiver(StatisticsDataProgressChangedPayload.ID, (payload, context) ->
-            context.client().execute(() -> trackedStatisticsData.put(
-                payload.trackedStatisticsDataType(),
-                payload.newProgress()
-            ))
-        );
-        ClientPlayNetworking.registerGlobalReceiver(CheckTargetInLockedLandmarkPayload.ID, (payload, context) ->
-            context.client().execute(() -> isTargetInLockedLandmark(payload.targetDimensionType(), payload.targetBox()))
-        );
+        ClientPlayNetworking.registerGlobalReceiver(
+                SyncAbilitiesConfigurationPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () -> {
+                                            abilitiesConfiguration =
+                                                    payload.abilitiesConfiguration();
+                                            abilityRows.clear();
+                                            landmarksDirty = true;
+                                        }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                SyncObtainedAdvancementsCountPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () ->
+                                                obtainedAdvancementsCount =
+                                                        payload.obtainedAdvancementsCount()));
+        ClientPlayNetworking.registerGlobalReceiver(
+                LandmarksLockedStatusChangedPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () -> {
+                                            boolean isChanged = false;
+                                            for (var entry : payload.landmarks().entrySet()) {
+                                                LandmarkType landmarkType = entry.getKey();
+                                                if (payload.isLocked()) {
+                                                    if (lockedLandmarkBlockBoxes
+                                                            .computeIfAbsent(
+                                                                    landmarkType,
+                                                                    k -> new HashSet<>())
+                                                            .addAll(entry.getValue())) {
+                                                        isChanged = true;
+                                                    }
+                                                } else {
+                                                    Set<DimensionalBlockBox> dimensionalBoxes =
+                                                            lockedLandmarkBlockBoxes.get(
+                                                                    landmarkType);
+                                                    if (dimensionalBoxes != null
+                                                            && dimensionalBoxes.removeAll(
+                                                                    entry.getValue())) {
+                                                        isChanged = true;
+                                                        if (dimensionalBoxes.isEmpty()) {
+                                                            lockedLandmarkBlockBoxes.remove(
+                                                                    landmarkType);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (isChanged) {
+                                                landmarksDirty = true;
+                                            }
+                                        }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                LandmarkTypesUnlockedPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () -> {
+                                            boolean isChanged = false;
+                                            for (LandmarkType landmarkType :
+                                                    payload.unlockedLandmarkTypes()) {
+                                                if (lockedLandmarkBlockBoxes.remove(landmarkType)
+                                                        != null) {
+                                                    isChanged = true;
+                                                }
+                                            }
+                                            if (isChanged) {
+                                                landmarksDirty = true;
+                                            }
+                                        }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                LockedLandmarkResizedPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () -> {
+                                            Set<DimensionalBlockBox> dimensionalBlockBoxes =
+                                                    lockedLandmarkBlockBoxes.get(
+                                                            payload.landmarkType());
+                                            DimensionType dimensionType = payload.dimensionType();
+                                            if (dimensionalBlockBoxes != null
+                                                    && dimensionalBlockBoxes.remove(
+                                                            new DimensionalBlockBox(
+                                                                    dimensionType,
+                                                                    payload.oldBlockBox()))) {
+                                                dimensionalBlockBoxes.add(
+                                                        new DimensionalBlockBox(
+                                                                dimensionType,
+                                                                payload.newBlockBox()));
+                                                landmarksDirty = true;
+                                            }
+                                        }));
+        ClientPlayNetworking.registerGlobalReceiver(
+                ScoreProgressChangedPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () ->
+                                                trackedScores.put(
+                                                        payload.progressType(),
+                                                        payload.progress())));
+        ClientPlayNetworking.registerGlobalReceiver(
+                StatisticsDataProgressChangedPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () ->
+                                                trackedStatisticsData.put(
+                                                        payload.trackedStatisticsDataType(),
+                                                        payload.newProgress())));
+        ClientPlayNetworking.registerGlobalReceiver(
+                CheckTargetInLockedLandmarkPayload.ID,
+                (payload, context) ->
+                        context.client()
+                                .execute(
+                                        () ->
+                                                isTargetInLockedLandmark(
+                                                        payload.targetDimensionType(),
+                                                        payload.targetBox())));
     }
 
-    private void calculateLockedLandmarkBoxes() {
+    private static void calculateLockedLandmarkBoxes() {
         if (abilitiesConfiguration == null) {
             return;
         }
@@ -216,40 +277,43 @@ public class AchieveToDoClient implements ClientModInitializer {
             LandmarkType landmarkType = entry.getKey();
             for (DimensionalBlockBox dimensionalBlockBox : entry.getValue()) {
 
-                result.add(new LockedLandmarkBox(
-                    landmarkType,
-                    dimensionalBlockBox.dimensionType(),
-                    AABB.of(dimensionalBlockBox.blockBox())
-                ));
+                result.add(
+                        new LockedLandmarkBox(
+                                landmarkType,
+                                dimensionalBlockBox.dimensionType(),
+                                AABB.of(dimensionalBlockBox.blockBox())));
             }
         }
-        result.sort((lockedLandmarkBox, otherLockedLandmarkBox) -> {
-            DimensionType dimensionType = lockedLandmarkBox.dimensionType();
-            DimensionType otherDimensionType = otherLockedLandmarkBox.dimensionType();
-            int dimensionTypeComparison = dimensionType.compareTo(otherDimensionType);
-            if (dimensionTypeComparison != 0) {
-                return dimensionTypeComparison;
-            }
+        result.sort(
+                (lockedLandmarkBox, otherLockedLandmarkBox) -> {
+                    DimensionType dimensionType = lockedLandmarkBox.dimensionType();
+                    DimensionType otherDimensionType = otherLockedLandmarkBox.dimensionType();
+                    int dimensionTypeComparison = dimensionType.compareTo(otherDimensionType);
+                    if (dimensionTypeComparison != 0) {
+                        return dimensionTypeComparison;
+                    }
 
-            LandmarkType landmarkType = lockedLandmarkBox.landmarkType();
-            LandmarkType otherLandmarkType = otherLockedLandmarkBox.landmarkType();
-            AbilityType abilityType = AbilityType.findByLandmarkType(landmarkType);
-            AbilityType otherAbilityType = AbilityType.findByLandmarkType(otherLandmarkType);
+                    LandmarkType landmarkType = lockedLandmarkBox.landmarkType();
+                    LandmarkType otherLandmarkType = otherLockedLandmarkBox.landmarkType();
+                    AbilityType abilityType = AbilityType.findByLandmarkType(landmarkType);
+                    AbilityType otherAbilityType =
+                            AbilityType.findByLandmarkType(otherLandmarkType);
 
-            int requiredCount = abilitiesConfiguration.get(abilityType);
-            int otherRequiredCount = abilitiesConfiguration.get(otherAbilityType);
-            if (requiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
-                requiredCount = Integer.MAX_VALUE;
-            }
-            if (otherRequiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
-                otherRequiredCount = Integer.MAX_VALUE;
-            }
-            int requiredCountComparison = Integer.compare(otherRequiredCount, requiredCount);
-            if (requiredCountComparison != 0) {
-                return requiredCountComparison;
-            }
-            return Integer.compare(otherLandmarkType.ordinal(), landmarkType.ordinal());
-        });
+                    int requiredCount = abilitiesConfiguration.get(abilityType);
+                    int otherRequiredCount = abilitiesConfiguration.get(otherAbilityType);
+                    if (requiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
+                        requiredCount = Integer.MAX_VALUE;
+                    }
+                    if (otherRequiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
+                        otherRequiredCount = Integer.MAX_VALUE;
+                    }
+                    int requiredCountComparison =
+                            Integer.compare(otherRequiredCount, requiredCount);
+                    if (requiredCountComparison != 0) {
+                        return requiredCountComparison;
+                    }
+                    return Integer.compare(otherLandmarkType.ordinal(), landmarkType.ordinal());
+                });
         lockedLandmarkBoxes = result;
     }
 
@@ -269,9 +333,8 @@ public class AchieveToDoClient implements ClientModInitializer {
         if (requiredCount == Constants.Progression.INITIALLY_UNLOCKED_FLAG) {
             return false;
         }
-        if (requiredCount != Constants.Progression.PERMANENTLY_LOCKED_FLAG &&
-            obtainedAdvancementsCount >= requiredCount
-        ) {
+        if (requiredCount != Constants.Progression.PERMANENTLY_LOCKED_FLAG
+                && obtainedAdvancementsCount >= requiredCount) {
             return false;
         }
         if (!checkOnly) {
@@ -288,12 +351,13 @@ public class AchieveToDoClient implements ClientModInitializer {
         return true;
     }
 
-    public static boolean isTargetInLockedLandmark(@NotNull DimensionType targetDimensionType, @NotNull AABB targetBox) {
-        for (LockedLandmarkBox lockedLandmarksBox : lockedLandmarkBoxes) {
-            if (lockedLandmarksBox.dimensionType() == targetDimensionType &&
-                lockedLandmarksBox.box().intersects(targetBox)
-            ) {
-                AbilityType abilityType = AbilityType.findByLandmarkType(lockedLandmarksBox.landmarkType());
+    public static boolean isTargetInLockedLandmark(
+            @NotNull DimensionType targetDimensionType, @NotNull AABB targetBox) {
+        for (LockedLandmarkBox lockedLandmarksBox : getLockedLandmarkBoxes()) {
+            if (lockedLandmarksBox.dimensionType() == targetDimensionType
+                    && lockedLandmarksBox.box().intersects(targetBox)) {
+                AbilityType abilityType =
+                        AbilityType.findByLandmarkType(lockedLandmarksBox.landmarkType());
                 if (abilityType != null) {
                     return isAbilityLocked(abilityType, false);
                 }
@@ -307,21 +371,28 @@ public class AchieveToDoClient implements ClientModInitializer {
             return null;
         }
         if (abilityRows.isEmpty()) {
-            Map<AbilitiesHierarchyLayerType, List<AbilityType>> abilitiesByCategory = Arrays
-                .stream(AbilityType.values())
-                .sorted(Comparator.comparingInt((AbilityType ability) -> {
-                        int requiredCount = abilitiesConfiguration.get(ability);
-                        if (requiredCount == Constants.Progression.INITIALLY_UNLOCKED_FLAG) {
-                            return 0;
-                        }
-                        if (requiredCount == Constants.Progression.PERMANENTLY_LOCKED_FLAG) {
-                            return 2;
-                        }
-                        return 1;
-                    })
-                    .thenComparingInt(abilitiesConfiguration::get)
-                    .thenComparing(Enum::ordinal))
-                .collect(Collectors.groupingBy(AbilityType::getHierarchyLayerType));
+            Map<AbilitiesHierarchyLayerType, List<AbilityType>> abilitiesByCategory =
+                    Arrays.stream(AbilityType.values())
+                            .sorted(
+                                    Comparator.comparingInt(
+                                                    (AbilityType ability) -> {
+                                                        int requiredCount =
+                                                                abilitiesConfiguration.get(ability);
+                                                        if (requiredCount
+                                                                == Constants.Progression
+                                                                        .INITIALLY_UNLOCKED_FLAG) {
+                                                            return 0;
+                                                        }
+                                                        if (requiredCount
+                                                                == Constants.Progression
+                                                                        .PERMANENTLY_LOCKED_FLAG) {
+                                                            return 2;
+                                                        }
+                                                        return 1;
+                                                    })
+                                            .thenComparingInt(abilitiesConfiguration::get)
+                                            .thenComparing(Enum::ordinal))
+                            .collect(Collectors.groupingBy(AbilityType::getHierarchyLayerType));
             for (AbilitiesHierarchyLayerType category : AbilitiesHierarchyLayerType.values()) {
                 List<AbilityType> categoryAbilities = abilitiesByCategory.get(category);
                 int categoryRowsCount = category.getRowsCount();
@@ -330,9 +401,11 @@ public class AchieveToDoClient implements ClientModInitializer {
                 } else {
                     if (categoryAbilities.size() % categoryRowsCount != 0) {
                         throw new IllegalStateException(
-                            "Abilities in category " + category +
-                                " cannot be evenly distributed across " + categoryRowsCount + " rows."
-                        );
+                                "Abilities in category "
+                                        + category
+                                        + " cannot be evenly distributed across "
+                                        + categoryRowsCount
+                                        + " rows.");
                     }
                     int rowLength = categoryAbilities.size() / categoryRowsCount;
                     List<List<AbilityType>> categoryRows = new ArrayList<>(categoryRowsCount);

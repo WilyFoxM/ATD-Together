@@ -215,9 +215,7 @@ record GriffinGeometry(ShrineGeometry g) {
         if (t >= 140) astrolabe();
     }
 
-    // Preview uses a fixed route. Live rituals receive only an approximate local direction.
     private static final Vec3 BIRTH = new Vec3(0, 5, 1.5);
-    private static final Vec3 HORIZON = new Vec3(116, 34, -66);
     private static final int[] DUST = {LILAC, GOLD, 0x65efdb};
 
     private static Vec3 path(double t, Vec3 horizon) {
@@ -231,7 +229,7 @@ record GriffinGeometry(ShrineGeometry g) {
     }
 
     void offering(double bearing) {
-        var horizon = Double.isFinite(bearing) ? HUB.add(polar(118, -29, bearing)) : HORIZON;
+        var horizon = HUB.add(polar(118, -29, bearing));
         double t = g.t();
         double pulse = g.span(72, 81) * (1 - g.span(81, 103));
         for (int sign : new int[] {-1, 1})

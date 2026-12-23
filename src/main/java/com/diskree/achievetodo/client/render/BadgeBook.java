@@ -14,7 +14,6 @@ final class BadgeBook {
 
     private static final Map<UUID, Badge> byId = new HashMap<>();
     private static final Map<String, Badge> byName = new HashMap<>();
-    private static final Map<String, int[]> samples = new HashMap<>();
 
     static void update(TeamBadge data) {
         var old = byId.remove(data.id());
@@ -52,32 +51,6 @@ final class BadgeBook {
     static int[] ranked(UUID id) {
         var b = byId.get(id);
         return b == null ? null : b.pixels();
-    }
-
-    static int[] sample(String name, int points) {
-        int tier = Crest.tierFor(points);
-        return samples.computeIfAbsent(
-                name + "/" + tier,
-                key -> {
-                    int hash = name.hashCode() & Integer.MAX_VALUE;
-                    int symbol =
-                            switch (name) {
-                                case "Foxes" -> 0;
-                                case "Owls" -> 12;
-                                case "Bears" -> 13;
-                                case "Atlas" -> 45;
-                                default -> hash % Crest.SYMBOLS;
-                            };
-                    return pixels(
-                            new Crest(
-                                    hash % 6,
-                                    1 + hash % 5,
-                                    symbol,
-                                    11 + hash % 5,
-                                    9,
-                                    name.equals("Foxes") ? 1 : 4),
-                            tier);
-                });
     }
 
     static void draw(GuiGraphicsExtractor g, int[] pixels, int x, int y, int size) {

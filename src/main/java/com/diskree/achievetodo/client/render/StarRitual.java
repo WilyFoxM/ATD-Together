@@ -19,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 
-/** Render the same scene for a local preview or a server-confirmed offering. */
 final class StarRitual {
     private static StarRitual active;
     private static final int DURATION = 320;
@@ -35,10 +34,6 @@ final class StarRitual {
         center = Vec3.atCenterOf(cue.post());
         yaw = cue.rotation() * (float) (PI / 2);
         this.bearing = bearing + yaw;
-    }
-
-    static void start(ClientLevel level, GriffinCue cue) {
-        start(level, cue, Double.NaN);
     }
 
     private static void start(ClientLevel level, GriffinCue cue, double bearing) {
@@ -110,13 +105,7 @@ final class StarRitual {
                                                             .closerToCenterThan(
                                                                     mc.player.position(), 7))
                                                 mc.gui.setScreen(
-                                                        new OfferingScreen(
-                                                                mc.level,
-                                                                new GriffinCue(
-                                                                        offer.post(),
-                                                                        offer.rotation(),
-                                                                        GriffinCue.OFFERING),
-                                                                offer));
+                                                        new OfferingScreen(mc.level, offer));
                                         }));
         ClientPlayNetworking.registerGlobalReceiver(
                 StarFlight.ID,

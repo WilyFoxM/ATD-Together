@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 final class AngelAwakening {
@@ -21,7 +20,6 @@ final class AngelAwakening {
     private final Vec3 center;
     private final int rotation;
     private int age = -1, wrath = -1, ritual = -1, fade = 0, caption = -1;
-    private int replay = -1, testWrath = -1, testRitual = -1;
     private ShrineEffects.Ambience boom;
 
     private AngelAwakening(AngelCue cue) {
@@ -53,9 +51,7 @@ final class AngelAwakening {
                             duck |=
                                     (time >= 21 && time < 103)
                                             || a.ritual >= 0
-                                            || a.testRitual >= 0
-                                            || (a.wrath >= 0 && a.wrath < 170)
-                                            || (a.testWrath >= 0 && a.testWrath < 170);
+                                            || (a.wrath >= 0 && a.wrath < 170);
                         }
                     }
                     ShrineMusic.update(
@@ -78,21 +74,9 @@ final class AngelAwakening {
                         var viewer = offset.reverse().yRot(-yaw);
                         double dt = state.worldPartialTicks;
                         double time = a.time() + dt;
-                        double opacity =
-                                a.age < 0 && a.replay < 0
-                                        ? Math.clamp((a.fade - dt) / 60, 0, 1)
-                                        : 1;
-                        double wrath =
-                                a.testWrath >= 0
-                                        ? (a.testWrath >= 140
-                                                        ? AngelCue.BREAK - 240 + a.testWrath
-                                                        : a.testWrath)
-                                                + dt
-                                        : a.replay >= 0 || a.wrath < 0 ? -1 : a.wrath + dt;
-                        double ritual =
-                                a.testRitual >= 0
-                                        ? a.testRitual + dt
-                                        : a.replay >= 0 || a.ritual < 0 ? -1 : a.ritual + dt;
+                        double opacity = a.age < 0 ? Math.clamp((a.fade - dt) / 60, 0, 1) : 1;
+                        double wrath = a.wrath < 0 ? -1 : a.wrath + dt;
+                        double ritual = a.ritual < 0 ? -1 : a.ritual + dt;
                         var stack = ctx.poseStack();
                         stack.pushPose();
                         stack.translate(offset.x, offset.y, offset.z);
@@ -118,12 +102,8 @@ final class AngelAwakening {
                     double dt = delta.getGameTimeDeltaPartialTick(false), time = a.time() + dt;
                     int w = g.guiWidth(), h = g.guiHeight();
                     double near =
-                            a.replay >= 0
-                                    ? 1
-                                    : Math.clamp(
-                                            (110 - a.center.distanceTo(mc.player.position())) / 46,
-                                            0,
-                                            1);
+                            Math.clamp(
+                                    (110 - a.center.distanceTo(mc.player.position())) / 46, 0, 1);
                     double shade = near * Math.clamp(Math.min(time / 27, (222 - time) / 104), 0, 1);
                     if (shade > 0)
                         g.fillGradient(
@@ -173,11 +153,6 @@ final class AngelAwakening {
             return;
         }
         var a = statues.computeIfAbsent(cue.altar(), key -> new AngelAwakening(cue));
-        if (cue.wrath() == 0 || cue.ritual() == 0) {
-            a.replay = -1;
-            a.testRitual = -1;
-            a.testWrath = -1;
-        }
         if (cue.age() < 0 && a.age >= 0) a.fade = 60;
         a.age = cue.age();
         a.wrath = cue.wrath();
@@ -193,42 +168,17 @@ final class AngelAwakening {
                 .orElse(null);
     }
 
-    static int preview() {
-        var mc = Minecraft.getInstance();
-        var a = nearest(mc);
-        if (a == null) {
-            if (mc.player != null)
-                mc.player.sendOverlayMessage(
-                        Component.literal("Подойдите к загруженной статуе Ангела."));
-            return 0;
-        }
-        a.silence();
-        a.replay = 0;
-        a.caption = 0;
-        a.testWrath = -1;
-        a.testRitual = -1;
-        return 1;
-    }
-
-    static void react(BlockPos pos, boolean wrath) {
-        var a = nearest(Minecraft.getInstance());
-        if (a == null || !pos.closerToCenterThan(a.center, 160)) return;
-        a.replay = 240;
-        a.testWrath = wrath ? 0 : -1;
-        a.testRitual = wrath ? -1 : 0;
-    }
-
     private void silence() {
         if (boom != null) Minecraft.getInstance().getSoundManager().stop(boom);
         boom = null;
     }
 
     private boolean visible() {
-        return age >= 0 || replay >= 0 || fade > 0;
+        return age >= 0 || fade > 0;
     }
 
     private int time() {
-        return replay >= 0 ? replay : age < 0 ? 300 : age;
+        return age < 0 ? 300 : age;
     }
 
     private void tick() {
@@ -242,12 +192,6 @@ final class AngelAwakening {
         if (caption >= 0 && ++caption >= 182) caption = -1;
         if (wrath >= 0 && ++wrath >= AngelCue.BREAK) wrath = -1;
         if (ritual >= 0 && ++ritual >= 240) ritual = -1;
-        if (testWrath >= 0 && ++testWrath >= 240) testWrath = -1;
-        if (testRitual >= 0 && ++testRitual >= 240) testRitual = -1;
-        if (replay >= 0 && ++replay >= 500) {
-            replay = -1;
-            if (age < 0) fade = 60;
-        }
         if (boom != null && !Minecraft.getInstance().getSoundManager().isActive(boom)) boom = null;
     }
 }

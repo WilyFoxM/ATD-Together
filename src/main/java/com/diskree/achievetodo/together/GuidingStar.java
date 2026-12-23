@@ -48,7 +48,7 @@ final class GuidingStar {
     private static final Map<ServerPlayer, Offer> menus = new WeakHashMap<>();
     private static final Map<BlockPos, Long> cooldowns = new HashMap<>();
     private static final Set<ServerPlayer> showing = Collections.newSetFromMap(new WeakHashMap<>());
-    private static final Map<UUID, Job> pending = new LinkedHashMap<>();
+    private static final SequencedMap<UUID, Job> pending = new LinkedHashMap<>();
 
     static void clear() {
         menus.clear();
@@ -165,7 +165,7 @@ final class GuidingStar {
 
     static void tick(ServerLevel level) {
         if (!pending.isEmpty()) {
-            var job = pending.values().iterator().next();
+            var job = pending.firstEntry().getValue();
             var o = job.offer;
             var p = job.actor;
             try {
@@ -173,7 +173,10 @@ final class GuidingStar {
                     pending.remove(o.owner);
                     return;
                 }
-                if (!job.search.advance(level)) return;
+                if (!job.search.advance(level)) {
+                    if (pending.size() > 1) pending.putLast(o.owner, job);
+                    return;
+                }
             } catch (RuntimeException e) {
                 Together.LOGGER.error("Angel search failed", e);
                 pending.remove(o.owner);

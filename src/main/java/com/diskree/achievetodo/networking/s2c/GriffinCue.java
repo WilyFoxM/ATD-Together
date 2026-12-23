@@ -7,12 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public record GriffinCue(BlockPos post, int rotation, int age) implements CustomPacketPayload {
-    public static final int REMOVE = -1,
-            PREVIEW = -2,
-            OFFERING = -3,
-            STAR = -4,
-            DURATION = 240,
-            RADIUS = 144;
+    public static final int REMOVE = -1, STAR = -4, DURATION = 240, RADIUS = 144;
     public static final Type<GriffinCue> ID =
             new Type<>(AchieveToDoMod.getIdentifier("griffin_cue"));
     public static final StreamCodec<FriendlyByteBuf, GriffinCue> CODEC =

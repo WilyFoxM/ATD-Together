@@ -100,11 +100,8 @@ final class HeraldryScreen extends Screen {
         {9, 11, 4}
     };
     private static final int[] DEFAULTS = {0, 2, 0};
-    // Session-local sample only. Never apply the preview tier to a real team.
-    private static int[] savedChoices = DEFAULTS.clone(), savedColors = PALETTES[0].clone();
-    private static int savedTier = 3;
-    private int[] choices = savedChoices.clone(), colors = savedColors.clone();
-    private int tier = savedTier, tab = 2, left, top;
+    private int[] choices, colors;
+    private int tier, tab = 2, left, top;
     private float scale;
     private static final String[] SETS = {"Классика", "Существа", "Снаряжение", "Мир"};
     private TeamScreen parent;
@@ -118,12 +115,8 @@ final class HeraldryScreen extends Screen {
     private String hover;
     private long changed;
 
-    HeraldryScreen() {
-        super(Component.literal("Герб команды"));
-    }
-
     HeraldryScreen(TeamScreen parent, String name, Crest crest) {
-        this();
+        super(Component.literal("Герб команды"));
         this.parent = parent;
         this.name = name;
         choices = new int[] {crest.shape(), crest.pattern(), crest.symbol()};
@@ -137,8 +130,7 @@ final class HeraldryScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (parent == null) super.onClose();
-        else minecraft.gui.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     private int option(int slot) {
@@ -182,7 +174,7 @@ final class HeraldryScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (parent != null && seraphVisible != hasSeraph()) {
+        if (seraphVisible != hasSeraph()) {
             tier = tierFor(progressCount());
             rebuildWidgets();
         }
@@ -190,7 +182,7 @@ final class HeraldryScreen extends Screen {
 
     @Override
     protected void init() {
-        seraphVisible = parent != null && hasSeraph();
+        seraphVisible = hasSeraph();
         if (tier == Crest.SERAPH && !seraphVisible) tier = Crest.tierFor(progressCount());
         scale = Math.min(1.3f, Math.min((width - 12f) / WIDTH, (height - 10f) / HEIGHT));
         left = (width - Math.round(scale * WIDTH)) / 2;
@@ -290,7 +282,7 @@ final class HeraldryScreen extends Screen {
                 () -> {
                     choices = DEFAULTS.clone();
                     colors = PALETTES[0].clone();
-                    tier = parent == null ? 3 : tierFor(progressCount());
+                    tier = tierFor(progressCount());
                     page = 0;
                     refresh();
                 });
@@ -301,23 +293,16 @@ final class HeraldryScreen extends Screen {
                 "Сохранить",
                 true,
                 () -> {
-                    if (parent != null) {
-                        var design =
-                                new Crest(
-                                        choices[0],
-                                        choices[1],
-                                        choices[2],
-                                        colors[0],
-                                        colors[1],
-                                        colors[2]);
-                        onClose();
-                        parent.saveCrest(design);
-                        return;
-                    }
-                    savedChoices = choices.clone();
-                    savedColors = colors.clone();
-                    savedTier = tier;
+                    var design =
+                            new Crest(
+                                    choices[0],
+                                    choices[1],
+                                    choices[2],
+                                    colors[0],
+                                    colors[1],
+                                    colors[2]);
                     onClose();
+                    parent.saveCrest(design);
                 });
         previous = arrow(166, -1);
         nextPage = arrow(342, 1);
@@ -412,14 +397,9 @@ final class HeraldryScreen extends Screen {
         TeamArt.frame(g, 12, 10, 28, 28, 0xffbc864c);
         draw(g, pixels, 16, 13, 1);
         g.text(font, title, 48, 13, GOLD, false);
-        g.text(font, parent == null ? "Foxes · Макет" : "Команда · " + name, 48, 26, MUTED, false);
-        g.centeredText(font, parent == null ? "Сохранение" : "Текущая рамка", 322, 13, TEXT);
-        g.centeredText(
-                font,
-                parent == null ? "до выхода из игры" : FRAMES[tierFor(progressCount())],
-                322,
-                26,
-                MUTED);
+        g.text(font, "Команда · " + name, 48, 26, MUTED, false);
+        g.centeredText(font, "Текущая рамка", 322, 13, TEXT);
+        g.centeredText(font, FRAMES[tierFor(progressCount())], 322, 26, MUTED);
 
         TeamArt.frame(g, 10, 54, 140, 200, 0xff84603e);
         g.fill(13, 57, 147, 172, 0xff201c28);
@@ -444,9 +424,7 @@ final class HeraldryScreen extends Screen {
                 TEXT);
         g.centeredText(
                 font,
-                parent != null && tier == tierFor(progressCount())
-                        ? "Ваша рамка"
-                        : "Примерка рамки",
+                tier == tierFor(progressCount()) ? "Ваша рамка" : "Примерка рамки",
                 80,
                 236,
                 MUTED);

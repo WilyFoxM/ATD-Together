@@ -3,7 +3,6 @@ package com.diskree.achievetodo.client.render;
 import static com.diskree.achievetodo.client.render.TogetherHud.*;
 
 import com.diskree.achievetodo.networking.c2s.StarConfirm;
-import com.diskree.achievetodo.networking.s2c.GriffinCue;
 import com.diskree.achievetodo.networking.s2c.StarOffer;
 import com.diskree.achievetodo.together.StarGifts;
 import java.util.List;
@@ -54,7 +53,6 @@ final class OfferingScreen extends Screen {
         "..........g.........."
     };
     private final ClientLevel world;
-    private final GriffinCue cue;
     private final StarOffer offer;
     private final boolean[] placed = {true, true, true};
     private final Button[] slots = new Button[3];
@@ -63,33 +61,27 @@ final class OfferingScreen extends Screen {
     private float scale;
     private final long opened = System.nanoTime();
 
-    OfferingScreen(ClientLevel world, GriffinCue cue) {
-        this(world, cue, null);
-    }
-
-    OfferingScreen(ClientLevel world, GriffinCue cue, StarOffer offer) {
+    OfferingScreen(ClientLevel world, StarOffer offer) {
         super(Component.literal("Путеводная звезда"));
         this.offer = offer;
         this.world = world;
-        this.cue = cue;
     }
 
     private boolean free() {
-        return offer != null && offer.free();
+        return offer.free();
     }
 
     private int owned(int index) {
         var gift = GIFTS[index].required;
-        if (offer == null || free()) return gift.amount;
+        if (free()) return gift.amount;
         return minecraft.player == null ? 0 : gift.count(minecraft.player.getInventory());
     }
 
     @Override
     public void tick() {
-        if (offer == null) return;
         if (minecraft.level != world
                 || minecraft.player == null
-                || !cue.post().closerToCenterThan(minecraft.player.position(), 7)) {
+                || !offer.post().closerToCenterThan(minecraft.player.position(), 7)) {
             onClose();
             return;
         }
@@ -173,17 +165,8 @@ final class OfferingScreen extends Screen {
     private void start() {
         if (ready() != 3) return;
         onClose();
-        if (offer != null) {
-            if (minecraft.level == world && ClientPlayNetworking.canSend(StarConfirm.ID))
-                ClientPlayNetworking.send(new StarConfirm(offer.token()));
-            return;
-        }
-        if (minecraft.level == world
-                && minecraft.player != null
-                && cue.post().closerToCenterThan(minecraft.player.position(), GriffinCue.RADIUS))
-            StarRitual.start(world, cue);
-        else if (minecraft.player != null)
-            minecraft.player.sendOverlayMessage(Component.literal("Подойдите ближе к Грифону."));
+        if (minecraft.level == world && ClientPlayNetworking.canSend(StarConfirm.ID))
+            ClientPlayNetworking.send(new StarConfirm(offer.token()));
     }
 
     private void drawGift(GuiGraphicsExtractor g, int index, boolean hover) {
@@ -207,11 +190,7 @@ final class OfferingScreen extends Screen {
             g.fill(49, 18, 51, 30, MUTED);
         }
         String count =
-                free()
-                        ? "✓"
-                        : offer == null
-                                ? "×" + gift.stack.getCount()
-                                : Math.min(have, gift.required.amount) + "/" + gift.required.amount;
+                free() ? "✓" : Math.min(have, gift.required.amount) + "/" + gift.required.amount;
         g.text(
                 font,
                 count,
@@ -291,11 +270,9 @@ final class OfferingScreen extends Screen {
         center(g, "Звезда укажет команде путь к Ангелу", WIDTH / 2, 161, TEXT, WIDTH - 24);
         center(
                 g,
-                offer == null
-                        ? "Предпросмотр · предметы не расходуются"
-                        : free()
-                                ? "Дары уже приняты · повтор бесплатный"
-                                : "30 минут · дары спишутся при успехе",
+                free()
+                        ? "Дары уже приняты · повтор бесплатный"
+                        : "30 минут · дары спишутся при успехе",
                 WIDTH / 2,
                 176,
                 MUTED,

@@ -5,7 +5,6 @@ import java.util.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 
 final class GriffinWatch {
@@ -106,26 +105,5 @@ final class GriffinWatch {
                                 }
                             return asleep;
                         });
-    }
-
-    static int preview(ServerPlayer player, Set<BlockPos> posts, int mode) {
-        if (player.level().dimension() != Level.OVERWORLD
-                || !ServerPlayNetworking.canSend(player, GriffinCue.ID)) {
-            player.sendOverlayMessage(
-                    Palette.text("Для просмотра нужен клиент с поддержкой Грифона и Верхний мир."));
-            return 0;
-        }
-        var post =
-                posts.stream()
-                        .filter(p -> p.closerToCenterThan(player.position(), GriffinCue.RADIUS))
-                        .min(Comparator.comparingDouble(p -> p.distSqr(player.blockPosition())))
-                        .orElse(null);
-        int yaw = post == null ? -1 : orientation(player.level(), post);
-        if (yaw < 0) {
-            player.sendOverlayMessage(Palette.text("Подойдите к загруженной статуе Грифона."));
-            return 0;
-        }
-        ServerPlayNetworking.send(player, new GriffinCue(post, yaw, mode));
-        return 1;
     }
 }

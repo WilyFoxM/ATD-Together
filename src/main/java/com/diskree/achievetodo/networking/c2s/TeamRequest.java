@@ -20,8 +20,7 @@ public record TeamRequest(int sequence, Action action, String teamId, String val
         LEAVE,
         CREST,
         REVIVE,
-        BLESS,
-        ANGEL_PREVIEW
+        BLESS
     }
 
     public static final Type<TeamRequest> ID =

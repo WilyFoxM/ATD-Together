@@ -5,7 +5,6 @@ import static com.diskree.achievetodo.client.render.TogetherHud.*;
 import com.diskree.achievetodo.networking.c2s.RankingRequest;
 import com.diskree.achievetodo.networking.s2c.RankingView;
 import com.diskree.achievetodo.networking.s2c.RankingView.Entry;
-import com.diskree.achievetodo.networking.s2c.TeamView.Person;
 import com.diskree.achievetodo.together.EventSchedule;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
@@ -28,51 +27,9 @@ final class RankingScreen extends Screen {
     private static final int SILVER = 0xffc7d6e5, BRONZE = 0xffe69b70;
     private static final int PODIUM = 3;
     private static final int MOVE_MS = 550;
-    private static final EventSchedule DEMO_SCHEDULE = new EventSchedule(0, 2312 * 60L);
-
-    private static Entry entry(String name, int points, String... names) {
-        var members = new ArrayList<Person>();
-        if (names.length == 0) names = new String[] {name};
-        for (int i = 0; i < names.length; i++) {
-            String nick = names[i];
-            members.add(
-                    new Person(
-                            new UUID(0, nick.hashCode()),
-                            nick,
-                            i == 0,
-                            i == 0 || i < names.length - 1));
-        }
-        return new Entry(
-                new UUID(1, name.hashCode()),
-                name,
-                points,
-                names.length == 1,
-                List.copyOf(members));
-    }
-
-    private static final Entry ATLAS = entry("Atlas", 320, "Orion", "Sage", "Brook");
-    private static final Entry RIVAL = entry("WildF0x", 351);
-    private static final List<Entry> SAMPLE =
-            List.of(
-                    entry("Foxes", 487, "Ember", "Rowan", "Hazel", "Birch"),
-                    entry("Owls", 413, "Maple", "Fern", "Willow"),
-                    entry("Bears", 398, "Copper", "Honey"),
-                    entry("Raven", 372, "Night", "Crow", "Mist", "River"),
-                    RIVAL,
-                    ATLAS,
-                    entry("Storm", 294, "Rain", "Zephyr"),
-                    entry("Grove", 273, "Acorn", "Ivy", "Oak"),
-                    entry("NorthWind", 262),
-                    entry("Waves", 250, "Reef", "Coral"),
-                    entry("Flint", 248, "Steel", "Coal", "Ash"),
-                    entry("Moon", 236, "Luna", "Eclipse"),
-                    entry("Daybreak", 198),
-                    entry("Pines", 172, "Spruce", "Fir", "Moss", "Bark"),
-                    entry("Snow", 139, "Frost", "Ice"));
     private static int sequence;
     private final int screenId = ++sequence;
     private final TeamScreen parent;
-    private final boolean demo;
     private List<Entry> entries = List.of();
     private final Map<UUID, Integer> oldRanks = new HashMap<>();
     private final Map<UUID, Integer> oldScores = new HashMap<>();
@@ -92,12 +49,11 @@ final class RankingScreen extends Screen {
                                             var mc = ctx.client();
                                             if (mc.player == null) return;
                                             if (msg.screen() == 0 && mc.gui.screen() == null) {
-                                                var screen = new RankingScreen(null, false);
+                                                var screen = new RankingScreen(null);
                                                 screen.receive(msg);
                                                 mc.gui.setScreen(screen);
                                             } else if (mc.gui.screen()
                                                             instanceof RankingScreen screen
-                                                    && !screen.demo
                                                     && msg.screen() == screen.screenId) {
                                                 screen.receive(msg);
                                             }
@@ -127,9 +83,7 @@ final class RankingScreen extends Screen {
         ownRank = 0;
         for (int i = 0; i < entries.size(); i++) {
             var entry = entries.get(i);
-            if (demo
-                    ? entry.id().equals(ATLAS.id())
-                    : entry.members().stream().anyMatch(p -> p.id().equals(player))) {
+            if (entry.members().stream().anyMatch(p -> p.id().equals(player))) {
                 ownRank = i + 1;
                 break;
             }
@@ -147,7 +101,7 @@ final class RankingScreen extends Screen {
 
     @Override
     public void tick() {
-        if (!demo && ++ticks % 100 == 0) {
+        if (++ticks % 100 == 0) {
             if (revision == 0) status = "Сервер не ответил. Повторяем запрос…";
             refresh();
         }
@@ -167,19 +121,12 @@ final class RankingScreen extends Screen {
     private float scale;
     private final long opened = System.nanoTime();
     private long moveAt = -MOVE_MS;
-    private boolean passed;
     private Entry hovered;
     private Button previous, next, move;
 
-    RankingScreen() {
-        this(null, true);
-    }
-
-    RankingScreen(TeamScreen parent, boolean demo) {
+    RankingScreen(TeamScreen parent) {
         super(Component.literal("Рейтинг ивента"));
         this.parent = parent;
-        this.demo = demo;
-        if (demo) update(SAMPLE, null);
     }
 
     @Override
@@ -198,14 +145,13 @@ final class RankingScreen extends Screen {
                 button(
                         146,
                         128,
-                        demo ? "Показать обгон" : "Моё место",
+                        "Моё место",
                         true,
                         () -> {
-                            if (demo) overtake();
-                            else turn(Math.max(0, (ownRank - PODIUM - 1) / ROWS) - page);
+                            turn(Math.max(0, (ownRank - PODIUM - 1) / ROWS) - page);
                         });
         button(284, 90, parent == null ? "Закрыть" : "Назад", false, this::onClose);
-        if (!demo && revision == 0) refresh();
+        if (revision == 0) refresh();
         turn(0);
     }
 
@@ -227,27 +173,11 @@ final class RankingScreen extends Screen {
         page = Math.clamp(page + by, 0, pages() - 1);
         previous.active = page > 0;
         next.active = page < pages() - 1;
-        if (!demo) {
-            move.active = ownRank > 0;
-            return;
-        }
-        move.setMessage(Component.literal(passed ? "Сбросить" : "Показать обгон"));
+        move.active = ownRank > 0;
     }
 
     private long time() {
         return (System.nanoTime() - opened) / 1_000_000L;
-    }
-
-    private void overtake() {
-        if (time() - moveAt < MOVE_MS) return;
-        passed = !passed;
-        var sample = new ArrayList<>(SAMPLE);
-        if (passed) {
-            sample.set(4, new Entry(ATLAS.id(), ATLAS.name(), 356, false, ATLAS.members()));
-            sample.set(5, RIVAL);
-        }
-        update(sample, null);
-        turn(-page);
     }
 
     @Override
@@ -277,7 +207,6 @@ final class RankingScreen extends Screen {
                 my = (int) Math.floor((mouseY - y) / scale);
         hovered = null;
         long age = time(), elapsed = age - moveAt;
-        if (demo) move.active = elapsed >= MOVE_MS;
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
@@ -287,10 +216,10 @@ final class RankingScreen extends Screen {
         trophy(g, 18, 16);
         g.text(font, title, 48, 13, GOLD, false);
         int size = entries.size();
-        g.text(font, (demo ? "Демо · " : "В рейтинге · ") + size, 48, 26, MUTED, false);
-        if (demo || schedule != null) {
-            long now = demo ? age / 1000 : serverTime + (age - syncedAt) / 1000;
-            var clock = demo ? DEMO_SCHEDULE : schedule;
+        g.text(font, "В рейтинге · " + size, 48, 26, MUTED, false);
+        if (schedule != null) {
+            long now = serverTime + (age - syncedAt) / 1000;
+            var clock = schedule;
             boolean upcoming = now < clock.start();
             right(
                     g,
@@ -316,7 +245,7 @@ final class RankingScreen extends Screen {
         int first = PODIUM + page * ROWS;
         if (size <= PODIUM) {
             String hint =
-                    !demo && revision == 0
+                    revision == 0
                             ? status
                             : size == 0 ? "Пока нет достижений" : "Все участники на пьедестале";
             g.centeredText(font, hint, WIDTH / 2, 170, MUTED);
@@ -351,7 +280,7 @@ final class RankingScreen extends Screen {
 
     private int[] badge(Entry entry) {
         if (entry.solo()) return null;
-        return demo ? BadgeBook.sample(entry.name(), entry.points()) : BadgeBook.ranked(entry.id());
+        return BadgeBook.ranked(entry.id());
     }
 
     private void podium(
@@ -502,7 +431,7 @@ final class RankingScreen extends Screen {
 
     private void faces(GuiGraphicsExtractor g, Entry e, int center, int top, int size) {
         int left = center - (e.members().size() * (size + 3) - 3) / 2;
-        var connection = demo ? null : minecraft.getConnection();
+        var connection = minecraft.getConnection();
         for (var member : e.members()) {
             g.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xff161317);
             var info = connection == null ? null : connection.getPlayerInfo(member.id());

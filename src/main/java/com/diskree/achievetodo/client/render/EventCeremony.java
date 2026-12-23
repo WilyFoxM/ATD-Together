@@ -4,15 +4,12 @@ import static com.diskree.achievetodo.client.render.TogetherHud.*;
 
 import com.diskree.achievetodo.networking.s2c.EventCue;
 import com.diskree.achievetodo.networking.s2c.EventCue.Phase;
-import com.diskree.achievetodo.networking.s2c.EventCue.Place;
-import java.util.List;
-import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 
-record EventCeremony(EventCue cue, long began, boolean demo) {
+record EventCeremony(EventCue cue, long began) {
     private static EventCeremony active;
 
     static void clear() {
@@ -20,26 +17,7 @@ record EventCeremony(EventCue cue, long began, boolean demo) {
     }
 
     static void show(EventCue cue) {
-        active = new EventCeremony(cue, now(), false);
-    }
-
-    static int preview(boolean finish) {
-        Trailer.stop();
-        TogetherHud.stopDemo();
-        var cue =
-                finish
-                        ? new EventCue(
-                                Phase.FINISH,
-                                0,
-                                List.of(
-                                        new Place(UUID.randomUUID(), "Foxes", false, 823),
-                                        new Place(UUID.randomUUID(), "Owls", false, 781),
-                                        new Place(UUID.randomUUID(), "Bears", false, 745)),
-                                1,
-                                823)
-                        : new EventCue(Phase.COUNTDOWN, 5, List.of(), 0, 0);
-        active = new EventCeremony(cue, now(), true);
-        return 1;
+        active = new EventCeremony(cue, now());
     }
 
     static boolean draw(GuiGraphicsExtractor g, Minecraft mc, long time) {
@@ -56,11 +34,6 @@ record EventCeremony(EventCue cue, long began, boolean demo) {
         boolean finish = cue.phase() == Phase.FINISH;
         boolean countdown = cue.phase() == Phase.COUNTDOWN;
         int seconds = cue.seconds();
-        if (demo && countdown) {
-            seconds -= (int) (elapsed / 1000);
-            countdown = seconds > 0;
-            elapsed = countdown ? elapsed % 1000 : elapsed - 5000;
-        }
         int duration = finish ? 10000 : countdown ? 1150 : 2600;
         if (elapsed >= duration) return false;
         int width = finish ? 300 : 164, height = finish ? 120 : 42;
@@ -117,10 +90,7 @@ record EventCeremony(EventCue cue, long began, boolean demo) {
                         top,
                         size);
             } else {
-                var badge =
-                        demo
-                                ? BadgeBook.sample(place.name(), place.points())
-                                : BadgeBook.ranked(place.id());
+                var badge = BadgeBook.ranked(place.id());
                 if (badge != null) BadgeBook.draw(g, badge, x - size / 2, top, size);
                 else RankingScreen.trophy(g, x - 8, top + 2);
             }
