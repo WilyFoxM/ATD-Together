@@ -1,20 +1,37 @@
 <p align="center">
-  <img src="src/main/resources/assets/achievetodo/icon.png" width="80" alt="">
-</p>
-
-<h1 align="center">ATD: Together</h1>
-
-<p align="center">
-  Unlock abilities by earning advancements, solo or in a team of up to four.
+  <img src="docs/banner.png" alt="ATD: Together" width="100%">
 </p>
 
 <p align="center">
-  <strong>Minecraft Java 26.3</strong> · Fabric · Java 25 · <a href="LICENSE">MIT</a>
+  <a href="https://github.com/WilyFoxM/ATD-Together/releases/latest"><img src="https://img.shields.io/github/v/release/WilyFoxM/ATD-Together?label=release&amp;labelColor=272727&amp;color=d1495b" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.3-d1495b?labelColor=272727" alt="Minecraft 26.3">
+  <img src="https://img.shields.io/badge/loader-Fabric-d1495b?labelColor=272727" alt="Fabric">
+  <img src="https://img.shields.io/badge/Java-25-d1495b?labelColor=272727" alt="Java 25">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d1495b?labelColor=272727" alt="MIT"></a>
 </p>
 
-**ATD: Together** turns survival into a race to unlock everyday abilities. On `normal` difficulty, your first 4 advancements unlock jumping. Reach 32 to break blocks and 44 to ride a boat.
+<p align="center">
+  <a href="https://github.com/WilyFoxM/ATD-Together/releases/latest"><strong>Download</strong></a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#commands-and-hud">Commands</a> ·
+  <a href="#event-timer-and-standings">Events</a>
+</p>
 
-Teammates can split the work on a single advancement. If you need to visit several biomes, for example, each player can explore a different part of the world. Once your team reaches an unlock threshold, everyone gains the ability. Offline teammates catch up when they rejoin.
+# ATD: Together
+
+In **ATD: Together**, even jumping is an unlock. Play solo or form a team of up to four and earn advancements to unlock everyday abilities. On `normal` difficulty, it takes 4 advancements to jump, 32 to break blocks, and 44 to ride a boat.
+
+Split up to finish a single advancement together. While one teammate searches for a desert, another can head for the snowy peaks. Every biome you discover counts toward the same goal. Everyone shares the unlocks, and offline teammates catch up when they rejoin.
+
+## In game
+
+| Team menu | Crest editor |
+| :---: | :---: |
+| [![Team progress, next unlock and individual contributions](docs/screenshots/team.png)](docs/screenshots/team.png) | [![Choosing a shield, pattern, symbol and colors for Foxes](docs/screenshots/crest.png)](docs/screenshots/crest.png) |
+| **Survival HUD** | **Server leaderboard** |
+| [![Tracking team progress at sunset in a cherry grove](docs/screenshots/hud.png)](docs/screenshots/hud.png) | [![Comparing advancement scores across the server](docs/screenshots/leaderboard.png)](docs/screenshots/leaderboard.png) |
+
+*Screenshots show the Russian interface with sample teams and scores. Select an image to view it at full size.*
 
 ## Getting started
 
