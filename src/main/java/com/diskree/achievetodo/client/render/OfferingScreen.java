@@ -37,20 +37,25 @@ final class OfferingScreen extends Screen {
 
     static final Gift[] GIFTS = Gift.values();
     private static final String[] GRIFFIN = {
-        "..g...............g..",
-        "..gg....g...g....gg..",
-        "...gg..gg...gg..gg...",
-        ".g..gg..wwwww..gg..g.",
-        ".gg..g.wwwwwww.g..gg.",
-        "..gg.g.wwwwwgggg.gg..",
-        "...ggg.wwdwygggggg...",
-        "....gg.wwwggggg.g....",
-        "..g..gg.wwgg..g..gg..",
-        "...ggggg.www...ggg...",
-        ".....gggg.wwwwgg.....",
-        ".......gggwwgg.......",
-        ".........ggg.........",
-        "..........g.........."
+        ".............g.......g..",
+        "............gg.....ggg..",
+        "...........gwg...ggwgg..",
+        "..........gwwggggwwrd...",
+        ".......gggwwwsswwrrd....",
+        ".....ggwwwwwwwwwssd..gg.",
+        "....gwwwwwwwwsssssgggg..",
+        ".....gswwwwddddwwwwgg...",
+        "...ggggsdddcddwwssdg....",
+        "..glllggrdddwwsswwwwgg..",
+        ".gllgggggwwwwwwwwssgggg.",
+        "gllgggrrwwwsswwssdd.....",
+        "glgrdddgwwsswwwwwwwgg...",
+        "ggr..rgwwsswwwwwssgggg..",
+        "gr....rgsswwwssggd......",
+        "r......rgwwsgggrrgg.....",
+        "........rgggrrgg...g....",
+        ".........rgggg..........",
+        "..........rg............"
     };
     private final ClientLevel world;
     private final StarOffer offer;
@@ -218,42 +223,80 @@ final class OfferingScreen extends Screen {
     }
 
     private void header(GuiGraphicsExtractor g) {
-        g.fill(2, 2, WIDTH - 2, 49, 0xff211c33);
-        g.fill(2, 45, WIDTH - 2, 49, 0xff3d2c49);
+        var sky = MenuSky.current();
+        g.fill(2, 2, WIDTH - 2, 49, sky.color(0xff211c33, 0xff875688, 0xff347caf));
+        g.fill(2, 45, WIDTH - 2, 49, sky.color(0xff3d2c49, 0xfff89e77, 0xff9ad6ee));
+        sky.cloud(g, 202, 15);
+        sky.cloud(g, 234, 34);
+        sky.shade(g, WIDTH, 164, WIDTH, 49);
         g.fill(2, 49, WIDTH - 2, 50, 0xff93663c);
         double t = (System.nanoTime() - opened) * 1e-9;
         for (int i = 0; i < 28; i++) {
             int a = 190 + (i * 47) % 133, b = 6 + (i * 27) % 37;
-            g.fill(a, b, a + 1, b + 1, Math.sin(t * 2 + i) > .45 ? TEXT : 0xff726286);
+            g.fill(a, b, a + 1, b + 1, sky.stars(Math.sin(t * 2 + i) > .45 ? TEXT : 0xff726286));
         }
-        for (int row = 0; row < GRIFFIN.length; row++)
-            for (int col = 0; col < GRIFFIN[row].length(); col++) {
-                int color =
-                        switch (GRIFFIN[row].charAt(col)) {
-                            case 'g' -> GOLD;
-                            case 'w' -> TEXT;
-                            case 'y' -> 0xffff7125;
-                            case 'd' -> 0xff130d22;
-                            default -> 0;
-                        };
-                if (color != 0)
-                    g.fill(10 + 2 * col, 11 + 2 * row, 12 + 2 * col, 13 + 2 * row, color);
-            }
+        griffin(g);
         g.text(font, "Алтарь Грифона", 61, 12, LILAC, false);
         g.text(font, getTitle(), 61, 28, GOLD, false);
         for (int i = 0; i < 64; i++) {
             double a = i * Math.PI / 32 + t * .23;
             int px = 288 + (int) Math.round(20 * Math.cos(a)),
                     py = 25 + (int) Math.round(20 * Math.sin(a));
-            g.fill(px, py, px + 1, py + 1, i % 8 == 0 ? GOLD : 0xff8862af);
+            g.fill(
+                    px,
+                    py,
+                    px + 1,
+                    py + 1,
+                    i % 8 == 0 ? GOLD : sky.color(0xff8862af, 0xffdca2ba, 0xffa4e3fa));
         }
-        for (int i = -14; i <= 14; i++) {
-            int n = (int) (4 * Math.pow(1 - Math.abs(i) / 14., 3));
-            g.fill(288 - n, 25 + i, 289 + n, 26 + i, GOLD);
-            g.fill(288 + i, 25 - n, 289 + i, 26 + n, GOLD);
+        guidingStar(g, 288, 25);
+    }
+
+    private static void griffin(GuiGraphicsExtractor g) {
+        for (int row = 0; row < GRIFFIN.length; row++) {
+            String line = GRIFFIN[row];
+            for (int col = 0; col < line.length(); ) {
+                char pixel = line.charAt(col);
+                int start = col++;
+                while (col < line.length() && line.charAt(col) == pixel) col++;
+                int color =
+                        switch (pixel) {
+                            case 'g' -> GOLD;
+                            case 'l' -> 0xffffe490;
+                            case 'r' -> 0xffb65d2a;
+                            case 'w' -> TEXT;
+                            case 's' -> 0xffc7b9d8;
+                            case 'd' -> 0xff21172c;
+                            case 'c' -> 0xff58faff;
+                            default -> 0;
+                        };
+                if (color != 0) g.fill(9 + 2 * start, 6 + 2 * row, 9 + 2 * col, 8 + 2 * row, color);
+            }
         }
-        g.fill(287, 19, 290, 32, TEXT);
-        g.fill(282, 24, 295, 27, TEXT);
+    }
+
+    private static void guidingStar(GuiGraphicsExtractor g, int x, int y) {
+        // Short diagonal points behind the four faceted rays.
+        for (int dx = -1; dx <= 1; dx += 2)
+            for (int dy = -1; dy <= 1; dy += 2)
+                for (int i = 5; i <= 11; i++) {
+                    int r = (11 - i) / 3;
+                    int u = x + dx * i, v = y + dy * i;
+                    g.fill(u - r, v - r, u + r + 1, v + r + 1, 0xffffb449);
+                }
+        for (int i = -17; i <= 17; i++) {
+            int d = Math.abs(i);
+            int half = d < 6 ? 6 - d / 2 : (17 - d) / 3;
+            int light = 0xffffe998, shadow = 0xfff59139;
+            g.fill(x - half, y + i, x, y + i + 1, i < 0 ? light : shadow);
+            g.fill(x, y + i, x + half + 1, y + i + 1, i < 0 ? shadow : light);
+            g.fill(x + i, y - half, x + i + 1, y, i < 0 ? shadow : light);
+            g.fill(x + i, y, x + i + 1, y + half + 1, i < 0 ? light : shadow);
+        }
+        for (int i = -5; i <= 5; i++) {
+            int r = 5 - Math.abs(i);
+            g.fill(x - r, y + i, x + r + 1, y + i + 1, 0xfffffbe1);
+        }
     }
 
     @Override

@@ -64,33 +64,59 @@ final class TeamArt {
     }
 
     static void banner(GuiGraphicsExtractor g, int width) {
-        g.fill(2, 2, width - 2, 46, 0xff24202c);
-        g.fill(2, 30, width - 2, 46, 0xff332838);
-        g.fill(2, 38, width - 2, 46, 0xff503442);
+        var sky = MenuSky.current();
+        int offset = (width - 320) / 2;
+        g.fill(2, 2, width - 2, 46, sky.color(0xff24202c, 0xff805886, 0xff4199cc));
+        g.fill(2, 30, width - 2, 46, sky.color(0xff332838, 0xffde7b68, 0xff79c5e1));
+        g.fill(2, 38, width - 2, 46, sky.color(0xff503442, 0xffffc787, 0xffbce7e8));
         g.fill(2, 46, width - 2, 47, 0xff95623f);
         g.pose().pushMatrix();
-        g.pose().translate((width - 320) / 2, 0);
-        // Moon and stepped ridges between the crest and controls.
-        g.fill(170, 9, 180, 23, 0xffffc973);
-        g.fill(168, 11, 182, 21, 0xffffc973);
-        g.fill(170, 11, 180, 17, 0xffffdf9d);
-        g.fill(134, 11, 135, 13, 0xffebbe84);
-        g.fill(154, 8, 155, 9, 0xffffe8c1);
-        g.fill(190, 14, 195, 15, 0xffffca76);
-        g.fill(192, 12, 193, 17, 0xffffca76);
-        g.fill(205, 7, 206, 8, 0xffebbe84);
-        peak(g, 182, 19, 0xff775061, 0xff50384c);
-        peak(g, 151, 16, 0xffab6954, 0xff5d4050);
-        peak(g, 201, 23, 0xff8a5860, 0xff50384c);
-        peak(g, 169, 28, 0xff493344, 0xff382a3d);
-        pine(g, 130, 27);
-        pine(g, 140, 21);
-        pine(g, 156, 30);
-        pine(g, 187, 29);
-        pine(g, 207, 18);
-        pine(g, 214, 28);
+        g.pose().translate(offset, 0);
+        sky.cloud(g, 122, 15);
+        sky.cloud(g, 193, 13);
+        int disc = sky.color(0xffffc973, 0xffffdb79, 0xffffe275);
+        g.fill(170, 9, 180, 23, disc);
+        g.fill(168, 11, 182, 21, disc);
+        g.fill(170, 11, 180, 17, sky.color(0xffffdf9d, 0xfffff1b3, 0xfffffbd6));
+        g.fill(134, 11, 135, 13, sky.stars(0xffebbe84));
+        g.fill(154, 8, 155, 9, sky.stars(0xffffe8c1));
+        g.fill(190, 14, 195, 15, sky.stars(0xffffca76));
+        g.fill(192, 12, 193, 17, sky.stars(0xffffca76));
+        g.fill(205, 7, 206, 8, sky.stars(0xffebbe84));
+        peak(
+                g,
+                182,
+                19,
+                sky.color(0xff775061, 0xffc37258, 0xff85b7bd),
+                sky.color(0xff50384c, 0xff75506a, 0xff476e93));
+        peak(
+                g,
+                151,
+                16,
+                sky.color(0xffab6954, 0xffffad63, 0xffe8f4ec),
+                sky.color(0xff5d4050, 0xff875673, 0xff699cb4));
+        peak(
+                g,
+                201,
+                23,
+                sky.color(0xff8a5860, 0xffe88560, 0xff99c9c4),
+                sky.color(0xff50384c, 0xff75506a, 0xff476e93));
+        peak(
+                g,
+                169,
+                28,
+                sky.color(0xff493344, 0xff774357, 0xff458c81),
+                sky.color(0xff382a3d, 0xff523451, 0xff28546a));
+        int ink = sky.color(0xff201c26, 0xff372338, 0xff183c45);
+        pine(g, 130, 27, ink);
+        pine(g, 140, 21, ink);
+        pine(g, 156, 30, ink);
+        pine(g, 187, 29, ink);
+        pine(g, 207, 18, ink);
+        pine(g, 214, 28, ink);
         g.pose().popMatrix();
-        g.fill(2, 42, width - 2, 46, 0xff201c26);
+        g.fill(2, 42, width - 2, 46, ink);
+        sky.shade(g, width, offset + 116, offset + 231, 46);
         g.fill(4, 4, 7, 11, GOLD);
         g.fill(4, 4, 12, 6, GOLD);
         g.fill(width - 7, 4, width - 4, 11, GOLD);
@@ -105,8 +131,7 @@ final class TeamArt {
         }
     }
 
-    private static void pine(GuiGraphicsExtractor g, int x, int top) {
-        int ink = 0xff201c26;
+    private static void pine(GuiGraphicsExtractor g, int x, int top, int ink) {
         g.fill(x - 1, top, x + 1, 43, ink);
         for (int i = 1; i <= 4; i++) {
             int y = top + 3 * i;
